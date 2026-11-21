@@ -170,7 +170,40 @@ function triggerEffect(name, payload) {
     case "marvin":
       triggerMarvinDepression(payload);
       break;
+    case "radio_greeting":
+      triggerRadioGreetingPopup(payload);
+      break;
   }
+}
+
+/* ==========================================================
+ pop up radio        *
+ ========================================================== */
+
+function triggerRadioGreetingPopup(payload) {
+  if (!payload) return;
+  const box = document.createElement("div");
+  box.style.cssText = `
+  position: fixed; top: 20px; right: 20px; z-index: 99999;
+  background: #0d1117; border: 1px solid #00ff88; border-radius: 10px;
+  padding: 16px 20px; max-width: 340px; color: #e6edf3;
+  box-shadow: 0 0 25px rgba(0, 255, 136, 0.35);
+  font-family: monospace; animation: fadeIn 0.3s ease;
+  `;
+  box.innerHTML = `
+  <div style="color:#00ff88; font-weight:bold; font-size:13px; margin-bottom:6px;">
+  📻 ПОЗДРАВ В ЕФИРА НА ATMOS RADIO
+  </div>
+  <div style="font-size:14px; margin-bottom:4px;">
+  <b>От:</b> ${payload.sender || "Слушател"}
+  </div>
+  <div style="font-size:13px; color:#00ff88; margin-bottom:6px;">
+  🎵 ${payload.track || ""}
+  </div>
+  ${payload.message ? `<div style="font-size:13px; font-style:italic; color:#8b949e;">"${payload.message}"</div>` : ""}
+  `;
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 12000);
 }
 
 /* ==========================================================

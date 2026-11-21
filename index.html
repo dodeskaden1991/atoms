@@ -38,6 +38,16 @@
     </div>
   </header>
 
+  <!-- РАДИО СТАТУС ЛЕНТА -->
+<div id="radioStatusBar">
+  <span id="radioStatusDot" class="offline"></span>
+  <span id="radioStatusText" class="offline">OFFLINE</span>
+  <button id="radioPlayPauseBtn" disabled title="Пусни/Спри радиото">▶</button>
+  <span id="radioNowPlaying" title="">—</span>
+  <button id="radioFullBtn" title="Отвори радиото">📻</button>
+</div>
+<audio id="radioBarPlayer" preload="none"></audio>
+
   <!-- ГЛАВНО МЕНЮ -->
   <nav id="mainNav">
     <div class="nav-left">
@@ -78,6 +88,7 @@
           <li><button id="terminalToggleBtn" title="Отвори терминал">⌨️ Терминал</button></li>
           <li><button id="switchViewBtn" title="Към класическия интерфейс">🔄 Класически</button></li>
           <li><button id="themeToggle" title="Превключи тема">🌓 Тема</button></li>
+          <li><button id="openRadioPageBtn" title="Отвори радиото">📻 Радио</button></li>
           <li><button id="openOraclePageBtn" title="Отвори оракула">🔮 Оракул</button></li>
         </ul>
       </section>
@@ -252,6 +263,68 @@
       background: var(--hover-bg);
       border-color: var(--text-accent);
     }
+    /* ====== РАДИО СТАТУС ЛЕНТА ====== */
+#radioStatusBar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 30px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+  font-family: var(--font);
+  color: var(--text-secondary);
+  box-sizing: border-box;
+}
+#radioStatusDot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #555; flex-shrink: 0;
+  transition: background 0.3s, box-shadow 0.3s;
+}
+#radioStatusDot.online {
+  background: #00ff88;
+  box-shadow: 0 0 6px #00ff88;
+}
+#radioStatusDot.offline { background: #ff4444; }
+#radioStatusText {
+  font-weight: bold; letter-spacing: 0.5px;
+  flex-shrink: 0; min-width: 58px;
+}
+#radioStatusText.online { color: #00ff88; }
+#radioStatusText.offline { color: #ff4444; }
+#radioPlayPauseBtn, #radioFullBtn {
+  background: none;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 0 8px;
+  height: 22px; line-height: 20px;
+  border-radius: 4px; cursor: pointer;
+  font-family: var(--font); font-size: 11px;
+  flex-shrink: 0; transition: 0.2s;
+}
+#radioPlayPauseBtn:hover:not(:disabled),
+#radioFullBtn:hover {
+  background: var(--hover-bg);
+  border-color: var(--text-accent);
+  color: var(--text-accent);
+}
+#radioPlayPauseBtn:disabled {
+  opacity: 0.35; cursor: not-allowed;
+}
+#radioNowPlaying {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-style: italic; font-size: 12px;
+  color: var(--text-secondary);
+}
+@media (max-width: 600px) {
+  #radioStatusBar { padding: 0 10px; gap: 6px; height: 28px; font-size: 11px; }
+  #radioStatusText { min-width: 50px; font-size: 10px; }
+  #radioNowPlaying { font-size: 11px; }
+  #radioPlayPauseBtn, #radioFullBtn { font-size: 10px; padding: 0 6px; }
+}
   </style>
 
   <script>
@@ -322,6 +395,185 @@
     });
   });
 </script>
+<script>
+(function() {
+  /* ==================================================
+     1) FALLBACK ЗА RADIO_GREETING POPUP
+     ================================================== */
 
+  function showGreetingPopup(payload) {
+    if (!payload) return;
+    // Ако вече има видим popup – не дублирай
+    if (document.querySelector('.atmos-radio-greeting-box')) return;
+    // Debounce за двойно задействане
+    const now = Date.now();
+    if (window.__lastGreetingShownAt && now - window.__lastGreetingShownAt < 500) return;
+    window.__lastGreetingShownAt = now;
+
+    const box = document.createElement("div");
+    box.className = 'atmos-radio-greeting-box';
+    box.style.cssText = `
+      position: fixed; top: 20px; right: 20px; z-index: 999999;
+      background: #0d1117; border: 1px solid #00ff88; border-radius: 10px;
+      padding: 16px 20px; max-width: 340px; color: #e6edf3;
+      box-shadow: 0 0 25px rgba(0, 255, 136, 0.35);
+      font-family: monospace;
+    `;
+    box.innerHTML = `
+      <div style="color:#00ff88; font-weight:bold; font-size:13px; margin-bottom:6px;">
+        📻 ПОЗДРАВ В ЕФИРА НА ATMOS RADIO
+      </div>
+      <div style="font-size:14px; margin-bottom:4px;">
+        <b>От:</b> ${payload.sender || "Слушател"}
+      </div>
+      <div style="font-size:13px; color:#00ff88; margin-bottom:6px;">
+        🎵 ${payload.track || ""}
+      </div>
+      ${payload.message ? `<div style="font-size:13px; font-style:italic; color:#8b949e;">"${payload.message}"</div>` : ""}
+    `;
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 12000);
+  }
+
+  // Опаковаме triggerEffect, за да гарантираме case radio_greeting
+  try {
+    const origTrigger = window.triggerEffect;
+    window.triggerEffect = function(name, payload) {
+      if (name === 'radio_greeting') {
+        showGreetingPopup(payload);
+        return;
+      }
+      if (typeof origTrigger === 'function') {
+        return origTrigger.call(this, name, payload);
+      }
+    };
+  } catch(e) { console.warn('[radio-greeting patch]', e); }
+
+  // Независим listener – работи дори ако ui-modern.js е счупил основния
+  try {
+    const dbRef = (typeof db !== 'undefined') ? db :
+                  (typeof firebase !== 'undefined' ? firebase.database() : null);
+    if (dbRef) {
+      dbRef.ref('atmos_effects').limitToLast(5).on('child_added', function(snap) {
+        const eff = snap.val();
+        if (eff && eff.name === 'radio_greeting') {
+          showGreetingPopup(eff.payload);
+        }
+      });
+    }
+  } catch(e) { console.warn('[radio-greeting listener]', e); }
+
+  /* ==================================================
+     2) РАДИО СТАТУС ЛЕНТА
+     ================================================== */
+
+  function initRadioBar() {
+    const dot        = document.getElementById('radioStatusDot');
+    const statusText = document.getElementById('radioStatusText');
+    const playBtn    = document.getElementById('radioPlayPauseBtn');
+    const nowPlaying = document.getElementById('radioNowPlaying');
+    const fullBtn    = document.getElementById('radioFullBtn');
+    const audio      = document.getElementById('radioBarPlayer');
+    if (!dot || !statusText || !playBtn || !audio) return;
+
+    let radioUrl = null;
+    let isPlaying = false;
+    let isOnline = false;
+
+    function setOnline(online) {
+      isOnline = online;
+      dot.classList.toggle('online', online);
+      dot.classList.toggle('offline', !online);
+      statusText.classList.toggle('online', online);
+      statusText.classList.toggle('offline', !online);
+      statusText.textContent = online ? 'ONLINE' : 'OFFLINE';
+      playBtn.disabled = !online;
+      if (!online && isPlaying) {
+        try { audio.pause(); } catch(e) {}
+        isPlaying = false;
+        audio.removeAttribute('src');
+        audio.load();
+        playBtn.textContent = '▶';
+      }
+    }
+
+    function setNowPlaying(text) {
+      const val = text || '—';
+      nowPlaying.textContent = val;
+      nowPlaying.title = val;
+    }
+
+    playBtn.addEventListener('click', function() {
+      if (!isOnline || !radioUrl) return;
+      if (isPlaying) {
+        try { audio.pause(); } catch(e) {}
+        isPlaying = false;
+        playBtn.textContent = '▶';
+      } else {
+        // Icecast mount-ът е /audio.mp3
+        const streamUrl = radioUrl.replace(/\/+$/, '') + '/audio.mp3';
+        audio.src = streamUrl;
+        audio.play().then(function() {
+          isPlaying = true;
+          playBtn.textContent = '⏸';
+        }).catch(function(err) {
+          console.error('[radio play]', err);
+          isPlaying = false;
+          playBtn.textContent = '▶';
+        });
+      }
+    });
+
+    fullBtn.addEventListener('click', function() {
+      window.location.href = 'radio.html';
+    });
+
+    audio.addEventListener('play',  () => { isPlaying = true;  playBtn.textContent = '⏸'; });
+    audio.addEventListener('pause', () => { isPlaying = false; playBtn.textContent = '▶'; });
+    audio.addEventListener('error', () => { isPlaying = false; playBtn.textContent = '▶'; });
+
+    // Firebase: статус + now playing
+    try {
+      const dbRef = (typeof db !== 'undefined') ? db :
+                    (typeof firebase !== 'undefined' ? firebase.database() : null);
+      if (dbRef) {
+        dbRef.ref('atmos_radio/url').on('value', function(snap) {
+          const v = snap.val();
+          radioUrl = (typeof v === 'string' && v.length > 0) ? v : null;
+          setOnline(!!radioUrl);
+        });
+        dbRef.ref('atmos_radio/now_playing').on('value', function(snap) {
+          setNowPlaying(snap.val());
+        });
+      }
+    } catch(e) { console.warn('[radio bar]', e); }
+
+    setOnline(false);
+    setNowPlaying('—');
+  }
+
+  /* ==================================================
+     3) БУТОН "РАДИО" В МЕНЮТО
+     ================================================== */
+  function initMenuButton() {
+    const btn = document.getElementById('openRadioPageBtn');
+    if (btn) {
+      btn.addEventListener('click', function() {
+        window.location.href = 'radio.html';
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      initRadioBar();
+      initMenuButton();
+    });
+  } else {
+    initRadioBar();
+    initMenuButton();
+  }
+})();
+</script>
 </body>
 </html>
