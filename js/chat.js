@@ -152,12 +152,17 @@ function appendMessage(text, isPrivate = false, isRoom = false) {
   wrapper.innerHTML = line;
 
   const hasBlockHtml = /<(div|img|p|h[1-6]|table|ul|ol|blockquote|pre|hr|span\s+style)/i.test(line);
-  if (!hasBlockHtml) {
-    messages.appendChild(wrapper);
+if (!hasBlockHtml) {
+  messages.appendChild(wrapper);
+  messages.appendChild(document.createElement('br'));
+} else {
+  messages.appendChild(wrapper);
+  // Fix: ако съобщението съдържа <img>, но НЕ завършва с блоков елемент,
+  // добавяме <br>, за да не залепва следващото съобщение на същия ред
+  if (/<img\s/i.test(line) && !/<\/(div|p|h[1-6]|table|ul|ol|blockquote|pre)>/i.test(line)) {
     messages.appendChild(document.createElement('br'));
-  } else {
-    messages.appendChild(wrapper);
   }
+}
 
   messages.scrollTop = messages.scrollHeight;
 }
@@ -388,6 +393,9 @@ function listenForMessages() {
     if (ld) ld.style.display = 'none';
     isInitialLoading = false;
 
+    // ✅ ТУК ДОБАВЯШ ТОВА:
+    setTimeout(fixBrokenImages, 500);
+
     // 3) ЕДИНСТВЕН live listener от началото на базата
     //    НЕ ползваме startAfter — така няма race condition
     //    Филтрираме "старите" чрез _lastLoadedKey ръчно
@@ -599,3 +607,30 @@ window.openAtmosPopup = function(src) {
   overlay.appendChild(bigImg);
   document.body.appendChild(overlay);
 };
+
+function fixBrokenImages() {
+  const messages = document.getElementById("messages");
+  if (!messages) return;
+  
+  const images = messages.querySelectorAll("img");
+  images.forEach(img => {
+    // Ако картинката няма style (значи не е минала през нормализацията)
+    if (!img.style.maxWidth || img.style.maxWidth !== "150px") {
+      img.style.maxWidth = "150px";
+      img.style.maxHeight = "150px";
+      img.style.width = "auto";
+      img.style.height = "auto";
+      img.style.objectFit = "contain";
+      img.style.display = "inline-block";
+      img.style.verticalAlign = "middle";
+      img.style.cursor = "pointer";
+      img.style.border = "1px solid rgba(0, 255, 51, 0.3)";
+      img.style.margin = "5px 0";
+      
+      // Добавяме onclick, ако го няма
+      if (!img.onclick) {
+        img.onclick = function() { window.openAtmosPopup(this.src); };
+      }
+    }
+  });
+}

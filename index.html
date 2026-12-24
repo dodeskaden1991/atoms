@@ -479,8 +479,11 @@
     let radioUrl = null;
     let isPlaying = false;
     let isOnline = false;
+    let wantPlay = false;        // слушателят е натиснал Play и очаква музика
+    let reconnectAttempts = 0;
 
     function setOnline(online) {
+      const wasOnline = isOnline;
       isOnline = online;
       dot.classList.toggle('online', online);
       dot.classList.toggle('offline', !online);
@@ -489,12 +492,37 @@
       statusText.textContent = online ? 'ONLINE' : 'OFFLINE';
       playBtn.disabled = !online;
       if (!online && isPlaying) {
+        wantPlay = true;     // пазим намерението - ще пуснем сами при връщане онлайн
         try { audio.pause(); } catch(e) {}
         isPlaying = false;
         audio.removeAttribute('src');
         audio.load();
         playBtn.textContent = '▶';
       }
+      if (online && !wasOnline && wantPlay) { reconnectAttempts = 0; startStream(); }
+    }
+
+    function startStream() {
+      if (!radioUrl) return;
+      // Icecast mount-ът е /audio.mp3
+      const streamUrl = radioUrl.replace(/\/+$/, '') + '/audio.mp3';
+      audio.src = streamUrl;
+      audio.play().then(function() {
+        isPlaying = true;
+        reconnectAttempts = 0;
+        playBtn.textContent = '⏸';
+      }).catch(function(err) {
+        console.error('[radio play]', err);
+        isPlaying = false;
+        playBtn.textContent = '▶';
+        scheduleReconnect(4000);
+      });
+    }
+
+    function scheduleReconnect(delay) {
+      if (!wantPlay || reconnectAttempts >= 6) return;
+      reconnectAttempts++;
+      setTimeout(function() { if (wantPlay && isOnline && !isPlaying) startStream(); }, delay);
     }
 
     function setNowPlaying(text) {
@@ -506,21 +534,14 @@
     playBtn.addEventListener('click', function() {
       if (!isOnline || !radioUrl) return;
       if (isPlaying) {
+        wantPlay = false;    // слушателят сам спира
         try { audio.pause(); } catch(e) {}
         isPlaying = false;
         playBtn.textContent = '▶';
       } else {
-        // Icecast mount-ът е /audio.mp3
-        const streamUrl = radioUrl.replace(/\/+$/, '') + '/audio.mp3';
-        audio.src = streamUrl;
-        audio.play().then(function() {
-          isPlaying = true;
-          playBtn.textContent = '⏸';
-        }).catch(function(err) {
-          console.error('[radio play]', err);
-          isPlaying = false;
-          playBtn.textContent = '▶';
-        });
+        wantPlay = true;
+        reconnectAttempts = 0;
+        startStream();
       }
     });
 
@@ -530,9 +551,27 @@
 
     audio.addEventListener('play',  () => { isPlaying = true;  playBtn.textContent = '⏸'; });
     audio.addEventListener('pause', () => { isPlaying = false; playBtn.textContent = '▶'; });
-    audio.addEventListener('error', () => { isPlaying = false; playBtn.textContent = '▶'; });
+    audio.addEventListener('error', () => {
+      isPlaying = false; playBtn.textContent = '▶';
+      if (audio.getAttribute('src')) scheduleReconnect(2000);
+    });
 
-    // Firebase: статус + now playing
+       // Firebase: статус + now playing
+        let lastHeartbeat = 0;
+    let badSince = 0;
+
+    function refreshOnline() {
+      const alive = !!radioUrl && lastHeartbeat > 0 && (Date.now() - lastHeartbeat < 60000);
+      if (alive) {
+        badSince = 0;
+        setOnline(true);
+      } else {
+        // Офлайн само ако е лошо непрекъснато поне 8 сек (не по брой събития)
+        if (!badSince) badSince = Date.now();
+        if (Date.now() - badSince >= 8000) setOnline(false);
+      }
+    }
+
     try {
       const dbRef = (typeof db !== 'undefined') ? db :
                     (typeof firebase !== 'undefined' ? firebase.database() : null);
@@ -540,13 +579,20 @@
         dbRef.ref('atmos_radio/url').on('value', function(snap) {
           const v = snap.val();
           radioUrl = (typeof v === 'string' && v.length > 0) ? v : null;
-          setOnline(!!radioUrl);
+          refreshOnline();
+        });
+        dbRef.ref('atmos_radio/heartbeat').on('value', function(snap) {
+          lastHeartbeat = Number(snap.val()) || 0;
+          refreshOnline();
         });
         dbRef.ref('atmos_radio/now_playing').on('value', function(snap) {
           setNowPlaying(snap.val());
         });
       }
     } catch(e) { console.warn('[radio bar]', e); }
+
+    // Периодична проверка — ако сърцетбийът спре, минаваме офлайн
+    setInterval(refreshOnline, 5000);
 
     setOnline(false);
     setNowPlaying('—');

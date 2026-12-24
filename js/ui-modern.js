@@ -106,7 +106,6 @@ window.appendMessage = function(text, isPrivate, isRoom) {
 
     // ========== Стриктно филтриране ==========
     function applyFilter() {
-  // Ако сме в main — не пипаме нищо, всичко се вижда по подразбиране.
   if (currentMode === 'main') {
     for (let child of messagesEl.children) {
       child.style.removeProperty('display');
@@ -115,19 +114,23 @@ window.appendMessage = function(text, isPrivate, isRoom) {
   }
 
   const myNick = typeof getNickname === 'function' ? getNickname() : '';
+
   for (let child of messagesEl.children) {
     const isPrivate = child.classList.contains('privateMsg');
     const isRoom = child.classList.contains('roomMsg');
     const text = child.textContent || '';
 
     let show = false;
+
     if (currentMode === 'room') {
       show = isRoom && text.includes('#' + currentTarget);
     } else if (currentMode === 'private') {
       if (isPrivate && currentTarget) {
-        const hasTarget = text.includes('<' + currentTarget + '>') || text.includes('@' + currentTarget);
+        // ЛС се показва, ако в текста присъства ИЛИ моят ник, ИЛИ никът на контакта
+        // (не изискваме и двата едновременно — иначе губим една от посоките)
         const hasMe = text.includes('<' + myNick + '>') || text.includes('@' + myNick);
-        show = hasTarget && (hasMe || text.includes(currentTarget));
+        const hasTarget = text.includes('<' + currentTarget + '>') || text.includes('@' + currentTarget);
+        show = hasMe || hasTarget;
       }
     }
     child.style.setProperty('display', show ? 'block' : 'none', 'important');

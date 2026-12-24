@@ -1,7 +1,8 @@
 /* ===================================================================
-   ATMOS PSYCHE — Психологически анализ v3.0
+   ATMOS PSYCHE — Психологически анализ v4.0
    Базиран на: Фройд, Юнг, Адлер
-   С multilayered blending, tint и aspect ratio
+   С multilayered blending, tint, aspect ratio
+   С positive/negative context, phrases, stems, homonyms
 =================================================================== */
 
 const PSYCHE_STYLE = {
@@ -44,15 +45,24 @@ function ensurePsycheRoom() {
 }
 
 function psychePushToChat(text, room) {
-  ensurePsycheRoom();
-  if (typeof db !== "undefined") {
-    db.ref("atmos_chat").push({
-      name: "[PSYCHE]",
-      text: text,
-      timestamp: Date.now(),
-      room: room || "psyche"
-    });
+  const pushFn = function() {
+    if (typeof db !== "undefined") {
+      db.ref("atmos_chat").push({
+        name: "[PSYCHE]",
+        text: text,
+        timestamp: Date.now(),
+        room: room || "psyche"
+      });
+    }
+  };
+
+  if (window.__isOraclePage) {
+    window.__oracleLastPush = pushFn;
+    return;
   }
+
+  ensurePsycheRoom();
+  pushFn();
 }
 
 function psycheSaveLast(data) {
@@ -88,73 +98,279 @@ function psycheWrapText(ctx, text, maxWidth, maxLines) {
 }
 
 /* =========================================================
-   PARSER
+   КОНТЕКСТ
 ========================================================= */
 
+function psycheDetectContext(text) {
+  const lower = " " + text.toLowerCase() + " ";
+  const posWords = window.atmosPsychePositiveWords || [];
+  const negWords = window.atmosPsycheNegativeWords || [];
+
+  let posScore = 0;
+  let negScore = 0;
+
+  for (const w of posWords) {
+    const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w, "gi");
+    const matches = lower.match(regex);
+    if (matches) posScore += matches.length;
+  }
+
+  for (const w of negWords) {
+    const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w, "gi");
+    const matches = lower.match(regex);
+    if (matches) negScore += matches.length;
+  }
+
+  if (posScore > negScore) return 'positive';
+  if (negScore > posScore) return 'negative';
+  return 'neutral';
+}
+
+function psycheDetectContextForModel(text, model, windowSize = 8) {
+  const lower = " " + text.toLowerCase() + " ";
+  const posWords = window.atmosPsychePositiveWords || [];
+  const negWords = window.atmosPsycheNegativeWords || [];
+
+  const positions = [];
+  const allRoots = [
+    ...(model.phrases || []),
+    ...(model.stems || []),
+    ...(model.words || [])
+  ];
+
+  for (const root of allRoots) {
+    const r = root.toLowerCase();
+    let idx = 0;
+    while ((idx = lower.indexOf(r, idx)) !== -1) {
+      positions.push(idx);
+      idx += r.length;
+    }
+  }
+
+  if (positions.length === 0) return 'neutral';
+
+  let posScore = 0;
+  let negScore = 0;
+
+  for (const pos of positions) {
+    const start = Math.max(0, pos - windowSize * 6);
+    const end = Math.min(lower.length, pos + windowSize * 6);
+    const contextWindow = lower.substring(start, end);
+
+    for (const w of posWords) {
+      const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w, "gi");
+      const matches = contextWindow.match(regex);
+      if (matches) posScore += matches.length;
+    }
+
+    for (const w of negWords) {
+      const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w, "gi");
+      const matches = contextWindow.match(regex);
+      if (matches) negScore += matches.length;
+    }
+  }
+
+  if (posScore > negScore) return 'positive';
+  if (negScore > posScore) return 'negative';
+  return 'neutral';
+}
+
+/* =========================================================
+   ПРОВЕРКИ
+========================================================= */
+
+function psycheCheckPhrase(text, phrase) {
+  if (!phrase) return false;
+  const lower = text.toLowerCase();
+  const p = phrase.toLowerCase();
+  return lower.includes(p);
+}
+
+function psycheCheckWord(text, word) {
+  if (!word) return false;
+  const lower = " " + text.toLowerCase() + " ";
+  const w = word.toLowerCase();
+  const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w + "([\\s.,!?;:()\\-—\"'«»]|$)", "gi");
+  return regex.test(lower);
+}
+
+function psycheCheckStem(text, stem, endings, negations, blacklist) {
+  if (!stem) return { found: false, positions: [] };
+
+  const lower = " " + text.toLowerCase() + " ";
+  const s = stem.toLowerCase();
+  const positions = [];
+
+  let idx = 0;
+  while ((idx = lower.indexOf(s, idx)) !== -1) {
+    const before = lower[idx - 1];
+    const isLeftBoundary = /[\s.,!?;:()\-—"'«»]/.test(before);
+
+    if (isLeftBoundary) {
+      const contextBefore = lower.substring(Math.max(0, idx - 20), idx);
+      const isNegated = negations.some(n => contextBefore.endsWith(n));
+
+      if (!isNegated) {
+                const afterIdx = idx + s.length;
+        const after = lower.substring(afterIdx);
+        const isValidEnding = endings.some(e => {
+          if (e === '') return /^[\s.,!?;:()\-—"'«»]/.test(after) || after === '';
+          
+          // Точно съвпадение: "изб" + "а" = "изба"
+          if (after === e) return true;
+          
+          // Съставна наставка: "импулс" + "ивен" = "импулсивен"
+          // Проверяваме дали after = e1 + e2, където e1, e2 ∈ endings
+          if (after.startsWith(e)) {
+            const remaining = after.substring(e.length);
+            // remaining трябва да е друга валидна наставка или край на думата
+            if (remaining === '' || /^[\s.,!?;:()\-—"'«»]/.test(remaining)) return true;
+            return endings.some(e2 => e2 !== '' && remaining === e2);
+          }
+          
+          return false;
+        });
+
+        if (isValidEnding) {
+          const contextStart = Math.max(0, idx - 30);
+          const contextEnd = Math.min(lower.length, afterIdx + 30);
+          const context = lower.substring(contextStart, contextEnd);
+          const isBlacklisted = blacklist.some(b => context.includes(b.toLowerCase()));
+
+          if (!isBlacklisted) {
+            positions.push(idx);
+          }
+        }
+      }
+    }
+
+    idx += s.length;
+    if (idx >= lower.length) break;
+  }
+
+  return { found: positions.length > 0, positions };
+}
+
+/* =========================================================
+   PARSER
+========================================================= */
+function psycheTransliterate(text) {
+  const map = {
+    'sht': 'щ', 'ch': 'ч', 'sh': 'ш', 'zh': 'ж',
+    'ya': 'я', 'yu': 'ю', 'yo': 'йо', 'ye': 'е',
+    'ts': 'ц', 'ay': 'ай', 'ey': 'ей', 'oy': 'ой',
+    'a': 'а', 'b': 'б', 'c': 'ц', 'd': 'д', 'e': 'е',
+    'f': 'ф', 'g': 'г', 'h': 'х', 'i': 'и', 'j': 'й',
+    'k': 'к', 'l': 'л', 'm': 'м', 'n': 'н', 'o': 'о',
+    'p': 'п', 'q': 'к', 'r': 'р', 's': 'с', 't': 'т',
+    'u': 'у', 'v': 'в', 'w': 'у', 'x': 'кс', 'y': 'й',
+    'z': 'з'
+  };
+
+  let result = text.toLowerCase();
+  const sortedKeys = Object.keys(map).sort((a, b) => b.length - a.length);
+
+  for (const key of sortedKeys) {
+    result = result.split(key).join(map[key]);
+  }
+
+  return result;
+}
+
+
 function psycheFindBasicModels(text) {
+  text = psycheTransliterate(text);
   const lower = " " + text.toLowerCase() + " ";
   const models = window.atmosPsycheBasic || [];
   const endings = window.atmosPsycheEndings || [''];
   const negations = window.atmosPsycheNegations || ['не ', 'без '];
 
-  const modelWeights = new Map();
+  const modelEntries = new Map();
 
   for (const model of models) {
     const blacklist = (model.blacklist || []).map(b => b.toLowerCase());
 
-    for (const root of model.roots) {
-      const rootLower = root.toLowerCase();
-      let idx = 0;
-
-      while ((idx = lower.indexOf(rootLower, idx)) !== -1) {
-        const before = lower[idx - 1];
-        const isLeftBoundary = /[\s.,!?;:()\-—"'«»]/.test(before);
-
-        if (isLeftBoundary) {
-          const contextBefore = lower.substring(Math.max(0, idx - 20), idx);
-          const isNegated = negations.some(n => contextBefore.endsWith(n));
-
-          if (!isNegated) {
-            const afterIdx = idx + rootLower.length;
-            const context = lower.substring(
-              Math.max(0, idx - 3),
-              Math.min(lower.length, afterIdx + 15)
-            );
-            const isBlacklisted = blacklist.some(b => context.includes(b));
-
-            if (!isBlacklisted) {
-              const after = lower.substring(afterIdx);
-              const isValidEnding = endings.some(e => {
-                if (e === '') return /^[\s.,!?;:()\-—"'«»]/.test(after) || after === '';
-                return after.startsWith(e);
-              });
-
-              if (isValidEnding) {
-                if (!modelWeights.has(model.id)) {
-                  modelWeights.set(model.id, {
-                    model: model,
-                    hits: 0,
-                    matchedWords: new Set()
-                  });
-                }
-                const entry = modelWeights.get(model.id);
-                entry.hits++;
-                entry.matchedWords.add(rootLower);
-              }
-            }
+    // ИЗРАЗИ
+    if (model.phrases && model.phrases.length > 0) {
+      for (const phrase of model.phrases) {
+        if (psycheCheckPhrase(text, phrase)) {
+          if (!modelEntries.has(model.id)) {
+            modelEntries.set(model.id, {
+              model: model, hits: 0,
+              matchedPhrases: [], matchedWords: [], matchedStems: []
+            });
           }
+          const entry = modelEntries.get(model.id);
+          entry.hits += 3;
+          entry.matchedPhrases.push(phrase);
         }
+      }
+    }
 
-        idx += rootLower.length;
-        if (idx >= lower.length) break;
+    // ЦЕЛИ ДУМИ
+    if (model.words && model.words.length > 0) {
+      for (const word of model.words) {
+        if (psycheCheckWord(text, word)) {
+          const w = word.toLowerCase();
+          const idx = lower.indexOf(w);
+          const contextStart = Math.max(0, idx - 30);
+          const contextEnd = Math.min(lower.length, idx + w.length + 30);
+          const context = lower.substring(contextStart, contextEnd);
+          const isBlacklisted = blacklist.some(b => context.includes(b));
+          if (isBlacklisted) continue;
+
+          const before = lower.substring(Math.max(0, idx - 20), idx);
+          const isNegated = negations.some(n => before.endsWith(n));
+          if (isNegated) continue;
+
+          if (!modelEntries.has(model.id)) {
+            modelEntries.set(model.id, {
+              model: model, hits: 0,
+              matchedPhrases: [], matchedWords: [], matchedStems: []
+            });
+          }
+          const entry = modelEntries.get(model.id);
+          entry.hits += 2;
+          entry.matchedWords.push(word);
+        }
+      }
+    }
+
+    // ЯДРА
+     if (model.stems && model.stems.length > 0) {
+      const homonyms = (model.homonyms || []).map(h => h.toLowerCase());
+      
+      for (const stem of model.stems) {
+        // Пропусни, ако stem е омоним
+        if (homonyms.includes(stem.toLowerCase())) continue;
+        
+        const result = psycheCheckStem(text, stem, endings, negations, blacklist);
+    if (result.found) {
+          if (!modelEntries.has(model.id)) {
+            modelEntries.set(model.id, {
+              model: model, hits: 0,
+              matchedPhrases: [], matchedWords: [], matchedStems: []
+            });
+          }
+          const entry = modelEntries.get(model.id);
+          entry.hits += result.positions.length;
+          entry.matchedStems.push(stem);
+        }
       }
     }
   }
 
   const found = [];
-  for (const [id, entry] of modelWeights) {
+  for (const [id, entry] of modelEntries) {
     const rawWeight = entry.hits * entry.model.baseWeight;
     const weight = Math.min(10, rawWeight);
+    const polarity = psycheDetectContextForModel(text, entry.model);
+
+    const allMatched = [
+      ...entry.matchedPhrases,
+      ...entry.matchedWords,
+      ...entry.matchedStems
+    ].slice(0, 5);
 
     found.push({
       model: entry.model,
@@ -163,9 +379,20 @@ function psycheFindBasicModels(text) {
       group: entry.model.group,
       category: entry.model.category,
       imageKey: entry.model.imageKey,
+      positiveImageKey: entry.model.positiveImageKey,
       hits: entry.hits,
-      matchedWords: [...entry.matchedWords].slice(0, 5),
-      weight: weight
+      matchedWords: allMatched,
+      matchedPhrases: entry.matchedPhrases,
+      matchedWordsList: entry.matchedWords,
+      matchedStems: entry.matchedStems,
+      weight: weight,
+      polarity: polarity,
+      description: entry.model.description || "",
+      positiveDescription: entry.model.positiveDescription || "",
+      negativeDescription: entry.model.negativeDescription || "",
+      advice: entry.model.advice || "",
+      positiveAdvice: entry.model.positiveAdvice || "",
+      negativeAdvice: entry.model.negativeAdvice || ""
     });
   }
 
@@ -177,7 +404,7 @@ function psycheFindBasicModels(text) {
    КОМБИНИРАНИ
 ========================================================= */
 
-function psycheActivateCombinedModels(basicModels) {
+function psycheActivateCombinedModels(basicModels, context) {
   const combined = window.atmosPsycheCombined || [];
   const active = [];
   const foundMap = new Map();
@@ -186,6 +413,7 @@ function psycheActivateCombinedModels(basicModels) {
   for (const combo of combined) {
     const matched = [];
     const weights = [];
+
     for (const id of combo.condition) {
       if (foundMap.has(id)) {
         matched.push(id);
@@ -198,6 +426,8 @@ function psycheActivateCombinedModels(basicModels) {
       const bonus = matched.length * 0.5;
       const weight = Math.min(10, Math.round(avgWeight * 0.7 + bonus + combo.baseWeight * 0.5));
 
+            const combImgKey = (window.atmosPsycheGroupToImage || {})[combo.group] || 'base_1';
+
       active.push({
         id: combo.id,
         name: combo.name,
@@ -207,7 +437,10 @@ function psycheActivateCombinedModels(basicModels) {
         weight: weight,
         matchedModels: matched,
         description: combo.description,
-        advice: combo.advice
+        advice: combo.advice,
+        imageKey: combImgKey,
+        positiveImageKey: null,
+        type: 'combined'
       });
     }
   }
@@ -227,62 +460,165 @@ function psycheActivateCombinedModels(basicModels) {
     seen.add(sig);
     filtered.push(c);
   }
-  return filtered;
+
+    // Маркирай само съставните на ТОП комбиниран (първия)
+  const topCombined = filtered[0];
+  const subModelIds = new Set();
+  if (topCombined) {
+    for (const id of topCombined.matchedModels) {
+      subModelIds.add(id);
+    }
+  }
+
+  let standaloneBasic = basicModels.filter(m => !subModelIds.has(m.id));
+
+  // === ФИЛТРИРАЙ ПО ПОЛЯРНОСТ ===
+  const OPPOSITE_PAIRS = {
+    'terrible_father': 'father_positive',
+    'father_positive': 'terrible_father',
+    'martyr': 'martyr_positive',
+    'martyr_positive': 'martyr',
+    'orphan': 'orphan_positive',
+    'orphan_positive': 'orphan',
+    'inferiority_feeling': 'inferiority_positive',
+    'inferiority_positive': 'inferiority_feeling',
+    'shadow': 'shadow_positive',
+    'shadow_positive': 'shadow',
+    'anima': 'anima_positive',
+    'anima_positive': 'anima',
+    'animus': 'animus_positive',
+    'animus_positive': 'animus',
+    'persona': 'persona_healthy',
+    'persona_healthy': 'persona',
+    'great_mother': 'great_mother_positive',
+    'great_mother_positive': 'great_mother',
+    'mana_persona': 'mana_persona_positive',
+    'mana_persona_positive': 'mana_persona',
+    'striving_superiority': 'striving_superiority_positive',
+    'striving_superiority_positive': 'striving_superiority',
+    'intercourse': 'intercourse_positive',
+    'intercourse_positive': 'intercourse',
+    'nudity': 'nudity_positive',
+    'nudity_positive': 'nudity',
+    'phallic': 'phallic_positive',
+    'phallic_positive': 'phallic',
+    'womb': 'womb_positive',
+    'womb_positive': 'womb'
+  };
+
+  standaloneBasic = standaloneBasic.filter(m => {
+    const oppositeId = OPPOSITE_PAIRS[m.id];
+    if (!oppositeId) return true;
+
+    const hasOpposite = basicModels.some(x => x.id === oppositeId);
+    if (!hasOpposite) return true;
+
+    if (context === 'positive') {
+      return m.id.endsWith('_positive') || m.id === 'father_positive' || m.id === 'persona_healthy';
+    }
+    if (context === 'negative') {
+      return !m.id.endsWith('_positive') && m.id !== 'father_positive' && m.id !== 'persona_healthy';
+    }
+    return true;
+  });
+
+  return {
+    combined: filtered,
+    standaloneBasic: standaloneBasic
+  };
 }
 
 /* =========================================================
-   ИЗБОР НА СЛОЕВЕ ЗА BLENDING
+   ДОСТОВЕРНОСТ
 ========================================================= */
 
-function psycheSelectLayers(basicModels, combinedModels, questionText) {
+function psycheCalculateConfidence(text, basicModels, combinedModels) {
+  const totalWords = text.split(/\s+/).filter(w => w.length > 0).length;
+  if (totalWords === 0) return 0;
+
+  const allMatchedWords = new Set();
+  for (const m of basicModels) {
+    for (const w of (m.matchedWords || [])) {
+      allMatchedWords.add(w.toLowerCase());
+    }
+  }
+  const coverage = Math.min(1, allMatchedWords.size / Math.max(1, totalWords * 0.3));
+
+  const totalWeight = basicModels.reduce((s, m) => s + m.weight, 0);
+  const avgWeight = basicModels.length > 0 ? totalWeight / basicModels.length : 0;
+  const strength = avgWeight / 10;
+
+  const dominantScore = basicModels.length > 0 ? basicModels[0].weight / 10 : 0;
+
+  let depthBonus = 0;
+  if (combinedModels.length > 0) {
+    const topCombined = combinedModels[0];
+    depthBonus = Math.min(1, topCombined.matchedModels.length / 4);
+  }
+
+  const confidence = Math.min(100, Math.round(
+    coverage * 40 + strength * 25 + dominantScore * 20 + depthBonus * 15
+  ));
+
+  return confidence;
+}
+
+/* =========================================================
+   ИЗБОР НА СЛОЕВЕ
+========================================================= */
+
+function psycheSelectLayers(combined, standaloneBasic, questionText, context) {
   const rules = window.atmosPsycheImageRules || {};
   const sexualIds = rules.sexualModelIds || [];
   const images = window.atmosPsycheImages || {};
   const blendRules = window.atmosPsycheBlendRules || {};
   const tintRules = window.atmosPsycheTintRules || {};
 
-  const totalBasic = basicModels.reduce((s, m) => s + m.weight, 0);
-  if (totalBasic === 0) return { type: 'none', layers: [] };
+  const allModels = [
+    ...combined.map(c => ({ ...c, isCombined: true })),
+    ...standaloneBasic.map(b => ({ ...b, isCombined: false }))
+  ];
 
-  // Сексуална тежест
-  const sexualBasic = basicModels.filter(m => sexualIds.includes(m.id));
-  const sexualTotal = sexualBasic.reduce((s, m) => s + m.weight, 0);
-  const sexualRatio = totalBasic > 0 ? sexualTotal / totalBasic : 0;
+  const totalWeight = allModels.reduce((s, m) => s + m.weight, 0);
+  if (totalWeight === 0) return { type: 'none', layers: [] };
 
-  // Най-силен сексуален с реален образ
+  const top = allModels[0];
+  const topRatio = top.weight / totalWeight;
+
+  let selectedModels = [];
+  if (topRatio >= 0.8) {
+    selectedModels = [top];
+  } else if (topRatio >= 0.5) {
+    selectedModels = allModels.slice(0, 2);
+  } else {
+    selectedModels = allModels.slice(0, 4);
+  }
+
+  // Сексуален слой
+  const sexualModels = allModels.filter(m => sexualIds.includes(m.id));
   let dominantSexual = null;
   let maxSW = 0;
-  for (const m of sexualBasic) {
+  for (const m of sexualModels) {
     if (m.imageKey && images[m.imageKey] && m.weight > maxSW) {
       maxSW = m.weight;
-      dominantSexual = m.id;
+      dominantSexual = m;
     }
   }
 
-  // Взимаме не-сексуалните модели за слоеве
-  const nonSexual = basicModels.filter(m => !sexualIds.includes(m.id));
+  const sexualWeight = dominantSexual ? dominantSexual.weight : 0;
+  let sexualType = 'none';
+  if (sexualWeight >= 8) sexualType = 'sexual_dominant';
+  else if (sexualWeight >= 5) sexualType = 'sexual_visible';
+  else if (sexualWeight >= 3) sexualType = 'sexual_overlay';
 
-  // Взимаме топ 4 слоя
-  const topLayers = nonSexual.slice(0, 4);
+  // Слоеве
+  const layers = selectedModels.map((m, i) => {
+    let imgKey = m.imageKey || 'base_1';
 
-  // Ако всички са сексуални → само сексуални слоеве
-  if (topLayers.length === 0 && sexualBasic.length > 0) {
-    return {
-      type: 'sexual_only',
-      layers: sexualBasic.slice(0, 3).map((m, i) => ({
-        imageUrl: images[m.imageKey],
-        opacity: [1.0, 0.5, 0.3][i] || 0.2,
-        blend: blendRules[m.group] || 'screen',
-        group: m.group
-      })),
-      sexualRatio: sexualRatio,
-      dominantSexual: dominantSexual
-    };
-  }
+    if (context === 'positive' && m.positiveImageKey) {
+      imgKey = m.positiveImageKey;
+    }
 
-  // Build layers от не-сексуални
-  const layers = topLayers.map((m, i) => {
-    const imgKey = m.imageKey || 'base_1';
     const imageUrl = images[imgKey] || images['base_1'];
     const blend = i === 0 ? 'source-over' : (blendRules[m.group] || 'screen');
     const opacities = [1.0, 0.45, 0.30, 0.20];
@@ -294,57 +630,57 @@ function psycheSelectLayers(basicModels, combinedModels, questionText) {
       blend: blend,
       group: m.group,
       modelName: m.name,
-      weight: m.weight
+      weight: m.weight,
+      isCombined: m.isCombined
     };
   });
 
-  // Определяме типа
-  let type = 'base';
-  if (sexualRatio > (rules.sexualDominanceThreshold || 0.55) && dominantSexual) {
-    type = 'sexual_dominant';
-  } else if (sexualRatio > (rules.sexualOverlayThreshold || 0.25) && dominantSexual) {
-    type = 'overlay';
-  }
+  const topGroup = top ? top.group : 'jung_archetypes';
+  const tint = tintRules[topGroup] || 'rgba(255, 255, 255, 0.05)';
 
-  // Взимаме tint от топ слоя
- // Взимаме tint от топ слоя
-const topGroup = topLayers[0] ? topLayers[0].group : 'jung_archetypes';
-const tint = tintRules[topGroup] || 'rgba(255, 255, 255, 0.05)';
-
-// НОВО: Ако няма валидни слоеве → търсим imageKey от комбинираните
-if (layers.length === 0 || layers.every(l => !l.imageUrl)) {
-  // Взимаме топ комбиниран модел
-  if (combinedModels.length > 0) {
-    const topCombined = combinedModels[0];
-    const combImgKey = (window.atmosPsycheGroupToImage || {})[topCombined.group];
-    if (combImgKey && images[combImgKey]) {
-      layers.push({
-        imageUrl: images[combImgKey],
-        opacity: 1.0,
-        blend: 'source-over',
-        group: topCombined.group,
-        modelName: topCombined.name,
-        weight: topCombined.weight
-      });
+  if (layers.length === 0) {
+    if (combined.length > 0) {
+      const topCombined = combined[0];
+      const combImgKey = (window.atmosPsycheGroupToImage || {})[topCombined.group];
+      if (combImgKey && images[combImgKey]) {
+        layers.push({
+          imageUrl: images[combImgKey],
+          opacity: 1.0,
+          blend: 'source-over',
+          group: topCombined.group,
+          modelName: topCombined.name,
+          weight: topCombined.weight,
+          isCombined: true
+        });
+      }
     }
   }
-}
+
+  let sexualImageUrl = null;
+  if (dominantSexual) {
+    const sexKey = 'sexual_' + dominantSexual.id;
+    sexualImageUrl = images[sexKey] || null;
+  }
 
   return {
-    type: type,
+    type: sexualType === 'sexual_dominant' ? 'sexual_dominant' :
+          sexualType === 'sexual_visible' ? 'sexual_visible' :
+          sexualType === 'sexual_overlay' ? 'overlay' : 'base',
     layers: layers,
     tint: tint,
-    sexualRatio: sexualRatio,
-    dominantSexual: dominantSexual,
-    sexualImageUrl: dominantSexual ? images['sexual_' + dominantSexual] || null : null
+    sexualRatio: dominantSexual ? sexualWeight / totalWeight : 0,
+    dominantSexual: dominantSexual ? dominantSexual.id : null,
+    sexualImageUrl: sexualImageUrl,
+    sexualWeight: sexualWeight,
+    dominantRatio: topRatio
   };
 }
 
 /* =========================================================
-   АНАЛИЗ (текст)
+   АНАЛИЗ
 ========================================================= */
 
-function psycheGenerateAnalysis(question, basicModels, combinedModels, layerSelection) {
+function psycheGenerateAnalysis(question, basicModels, combined, standaloneBasic, layerSelection, context) {
   let out = "";
   out += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
   out += `🧠 ATMOS PSYCHE — АНАЛИЗ\n`;
@@ -353,51 +689,68 @@ function psycheGenerateAnalysis(question, basicModels, combinedModels, layerSele
   const shortQ = question.length > 150 ? question.substring(0, 150) + "..." : question;
   out += `📝 Разказ: „${shortQ}"\n\n`;
 
-  const totalWeight = basicModels.reduce((s, m) => s + m.weight, 0);
-  const confidence = Math.min(100, Math.round(totalWeight * 2.5));
+  const confidence = psycheCalculateConfidence(question, basicModels, combined);
   const confLabel = confidence >= 70 ? 'висока' : confidence >= 40 ? 'средна' : 'ниска';
-  out += `📊 Сигурност на анализа: ${confidence}% (${confLabel})\n\n`;
+  out += `📊 Сигурност на анализа: ${confidence}% (${confLabel})\n`;
+  out += `🎭 Контекст: ${context === 'positive' ? 'положителен' : context === 'negative' ? 'отрицателен' : 'неутрален'}\n\n`;
 
-  out += `━━━ АКТИВИРАНИ МОДЕЛИ ━━━\n`;
-  const topBasic = basicModels.slice(0, 8);
-  for (const m of topBasic) {
-    const filled = Math.min(5, Math.max(0, Math.round(m.weight / 2)));
-    const bar = "█".repeat(filled) + "░".repeat(5 - filled);
-    const words = (m.matchedWords || []).slice(0, 2).join(", ");
-    out += `${bar} ${m.name} (${m.weight}/10)${words ? ` — „${words}"` : ''}\n`;
-  }
-  out += `\n`;
-
-  if (combinedModels.length > 0) {
+  if (combined.length > 0) {
     out += `━━━ ОСНОВЕН ПРОФИЛ ━━━\n`;
-    const top = combinedModels.slice(0, 2);
-    for (const m of top) {
+    for (const m of combined.slice(0, 3)) {
       out += `⚠ ${m.name} (${m.weight}/10)\n`;
       out += `   Съставни: ${m.matchedModels.join(", ")}\n`;
     }
     out += `\n`;
   }
 
-  out += `━━━ ОБОБЩЕНИЕ ━━━\n`;
-  if (combinedModels.length > 0) {
-    out += `${combinedModels[0].description}\n\n`;
-  } else if (basicModels.length > 0) {
-    out += `${basicModels[0].model.description}\n\n`;
+  if (standaloneBasic.length > 0) {
+    out += `━━━ ПОДДЪРЖАЩИ МОДЕЛИ ━━━\n`;
+    const topBasic = standaloneBasic.slice(0, 6);
+    for (const m of topBasic) {
+      const filled = Math.min(5, Math.max(0, Math.round(m.weight / 2)));
+      const bar = "█".repeat(filled) + "░".repeat(5 - filled);
+      const words = (m.matchedWords || []).slice(0, 2).join(", ");
+      out += `${bar} ${m.name} (${m.weight}/10)${words ? ` — „${words}"` : ''}\n`;
+    }
+    out += `\n`;
   }
+
+  out += `━━━ ОБОБЩЕНИЕ ━━━\n`;
+  let summaryText = "";
+  let adviceText = "";
+
+  if (combined.length > 0) {
+    summaryText = combined[0].description || "";
+    adviceText = combined[0].advice || "";
+  } else if (standaloneBasic.length > 0) {
+    const m = standaloneBasic[0];
+    const polarity = m.polarity || context;
+
+    if (polarity === 'positive' && m.positiveDescription) {
+      summaryText = m.positiveDescription;
+      adviceText = m.positiveAdvice || m.advice;
+    } else if (polarity === 'negative' && m.negativeDescription) {
+      summaryText = m.negativeDescription;
+      adviceText = m.negativeAdvice || m.advice;
+    } else {
+      summaryText = m.description || "";
+      adviceText = m.advice || "";
+    }
+  }
+
+  out += `${summaryText}\n\n`;
 
   out += `━━━ СЪВЕТ ━━━\n`;
-  if (combinedModels.length > 0) {
-    out += `${combinedModels[0].advice}\n`;
-  } else if (basicModels.length > 0) {
-    out += `${basicModels[0].model.advice}\n`;
-  }
+  out += `${adviceText}\n`;
 
-  if (layerSelection && layerSelection.sexualRatio !== undefined) {
+  if (layerSelection && layerSelection.sexualWeight >= 3) {
     const pct = Math.round(layerSelection.sexualRatio * 100);
-    if (layerSelection.type === 'overlay') {
-      out += `\n⚠ Сексуален подтекст: ${pct}% от тежестта.\n`;
-    } else if (layerSelection.type === 'sexual_dominant' || layerSelection.type === 'sexual_only') {
+    if (layerSelection.type === 'sexual_dominant') {
       out += `\n⚠ Сексуалният подтекст доминира (${pct}%).\n`;
+    } else if (layerSelection.type === 'sexual_visible') {
+      out += `\n⚠ Сексуален подтекст: ${pct}% от тежестта.\n`;
+    } else if (layerSelection.type === 'overlay') {
+      out += `\n⚠ Слаб сексуален подтекст: ${pct}%.\n`;
     }
   }
 
@@ -423,7 +776,7 @@ function psycheMessage(cmd) {
 }
 
 function psycheShowHelp() {
-  return `ATMOS PSYCHE v3.0 — Психологически анализ
+  return `ATMOS PSYCHE v4.0 — Психологически анализ
 
 Базиран на: Фройд, Юнг, Адлер
 
@@ -435,7 +788,7 @@ function psycheShowHelp() {
   /psyche Сънувах, че влизам в стаята и пронизвам
           гардероба с огромен меч.
 
-Системата разпознава ~110 психологически модела.`;
+Системата разпознава 120+ психологически модела.`;
 }
 
 /* =========================================================
@@ -448,6 +801,8 @@ async function psycheAnalyze(text) {
   }
   if (text.length > 3000) text = text.substring(0, 3000);
 
+  text = psycheTransliterate(text);
+  const context = psycheDetectContext(text);
   const basicModels = psycheFindBasicModels(text);
   if (basicModels.length === 0) {
     return `Не открих познати психологически модели.
@@ -455,18 +810,45 @@ async function psycheAnalyze(text) {
 Опитай с по-конкретен разказ — символи, образи, чувства.`;
   }
 
-  const combinedModels = psycheActivateCombinedModels(basicModels);
-  const layerSelection = psycheSelectLayers(basicModels, combinedModels, text);
-  const analysis = psycheGenerateAnalysis(text, basicModels, combinedModels, layerSelection);
+  const result = psycheActivateCombinedModels(basicModels, context);
+  const combined = result.combined;
+  const standaloneBasic = result.standaloneBasic;
+
+  const layerSelection = psycheSelectLayers(combined, standaloneBasic, text, context);
+  const analysis = psycheGenerateAnalysis(text, basicModels, combined, standaloneBasic, layerSelection, context);
 
   const dateStr = psycheGetDateStr();
   const id = psycheGenerateId(text);
 
+  // Вземи summaryText и adviceText за картинката
+  let summaryText = "";
+  let adviceText = "";
+
+  if (combined.length > 0) {
+    summaryText = combined[0].description || "";
+    adviceText = combined[0].advice || "";
+  } else if (standaloneBasic.length > 0) {
+    const m = standaloneBasic[0];
+    const polarity = m.polarity || context;
+    if (polarity === 'positive' && m.positiveDescription) {
+      summaryText = m.positiveDescription;
+      adviceText = m.positiveAdvice || m.advice;
+    } else if (polarity === 'negative' && m.negativeDescription) {
+      summaryText = m.negativeDescription;
+      adviceText = m.negativeAdvice || m.advice;
+    } else {
+      summaryText = m.description || "";
+      adviceText = m.advice || "";
+    }
+  }
+
+  // ВАЖНО: Записваме САМО примитивни стойности в lastData
   const lastData = {
     type: 'psyche',
     question: text,
     id: id,
     date: dateStr,
+    context: context,
     basic: basicModels.map(m => ({
       id: m.id,
       name: m.name,
@@ -475,10 +857,15 @@ async function psycheAnalyze(text) {
       weight: m.weight,
       hits: m.hits,
       imageKey: m.imageKey,
-      description: m.model.description,   // ← ДОБАВИ
-      advice: m.model.advice
+      polarity: m.polarity,
+      description: m.description,
+      positiveDescription: m.positiveDescription,
+      negativeDescription: m.negativeDescription,
+      advice: m.advice,
+      positiveAdvice: m.positiveAdvice,
+      negativeAdvice: m.negativeAdvice
     })),
-    combined: combinedModels.map(m => ({
+    combined: combined.map(m => ({
       id: m.id,
       name: m.name,
       group: m.group,
@@ -488,10 +875,26 @@ async function psycheAnalyze(text) {
       advice: m.advice,
       matchedModels: m.matchedModels
     })),
-    layerSelection: layerSelection
+    standaloneBasic: standaloneBasic.map(m => ({
+      id: m.id,
+      name: m.name,
+      group: m.group,
+      category: m.category,
+      weight: m.weight,
+      polarity: m.polarity,
+      description: m.description,
+      positiveDescription: m.positiveDescription,
+      negativeDescription: m.negativeDescription,
+      advice: m.advice,
+      positiveAdvice: m.positiveAdvice,
+      negativeAdvice: m.negativeAdvice
+    })),
+    layerSelection: layerSelection,
+    summaryText: summaryText,
+    adviceText: adviceText
   };
-  psycheSaveLast(lastData);
 
+  psycheSaveLast(lastData);
   psychePushToChat(analysis, "psyche");
 
   const imageBase64 = await psycheRenderCard(lastData);
@@ -542,7 +945,6 @@ async function psycheRenderCard(data) {
   canvas.width = 1080;
   canvas.height = 1920;
 
-  // Фон
   const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
   bgGrad.addColorStop(0, S.bgTop);
   bgGrad.addColorStop(0.5, S.bgMid);
@@ -550,13 +952,11 @@ async function psycheRenderCard(data) {
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Звезди
   ctx.fillStyle = "rgba(230, 245, 244, 0.06)";
   for (let i = 0; i < 500; i++) {
     ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 1, 1);
   }
 
-  // Рамки
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 2;
   ctx.strokeRect(40, 40, canvas.width - 80, canvas.height - 80);
   ctx.strokeStyle = S.accent; ctx.lineWidth = 1;
@@ -572,7 +972,6 @@ async function psycheRenderCard(data) {
   ctx.fillText("✦", 95, canvas.height - 95);
   ctx.fillText("✦", canvas.width - 95, canvas.height - 95);
 
-  // Заглавие
   ctx.fillStyle = S.accent;
   ctx.font = `bold 44px ${S.fontHead}`;
   ctx.fillText("✦ ATMOS PSYCHE ✦", canvas.width / 2, 120);
@@ -587,9 +986,7 @@ async function psycheRenderCard(data) {
   ctx.lineTo(canvas.width - 120, 195);
   ctx.stroke();
 
-  // =========================================================
-  // ИЗОБРАЖЕНИЕ — MULTILAYERED BLEND
-  // =========================================================
+  // ИЗОБРАЖЕНИЕ
   const imgY = 230;
   const imgMaxW = canvas.width - 200;
   const imgMaxH = 900;
@@ -601,18 +998,15 @@ async function psycheRenderCard(data) {
   let actualImgX = imgLeftX;
 
   if (sel.layers && sel.layers.length > 0) {
-    // Зареждаме всички изображения паралелно
     const images = await Promise.all(
       sel.layers.map(l => psycheLoadImage(l.imageUrl).catch(() => null))
     );
 
-    // Рисуваме всеки слой
     for (let i = 0; i < sel.layers.length; i++) {
       const layer = sel.layers[i];
       const img = images[i];
       if (!img) continue;
 
-      // Aspect ratio
       const ratio = img.width / img.height;
       let dw = imgMaxW;
       let dh = imgMaxW / ratio;
@@ -626,7 +1020,6 @@ async function psycheRenderCard(data) {
       ctx.globalAlpha = layer.opacity !== undefined ? layer.opacity : 1.0;
       ctx.drawImage(img, dx, imgY, dw, dh);
 
-      // Записваме размерите от първия слой
       if (i === 0) {
         actualImgH = dh;
         actualImgW = dw;
@@ -634,18 +1027,15 @@ async function psycheRenderCard(data) {
       }
     }
 
-    // Връщаме нормалния режим
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1.0;
 
-    // Тинт
     if (sel.tint && actualImgH > 0) {
       ctx.fillStyle = sel.tint;
       ctx.fillRect(actualImgX, imgY, actualImgW, actualImgH);
     }
   }
 
-  // Ако няма изображение — placeholder
   if (actualImgH === 0) {
     actualImgH = 400;
     ctx.fillStyle = "rgba(0,0,0,0.4)";
@@ -658,7 +1048,7 @@ async function psycheRenderCard(data) {
     ctx.fillText("[ изображението не е налично ]", canvas.width / 2, imgY + actualImgH / 2);
   }
 
-  // Сексуален овърлей (radial gradient)
+  // Сексуален овърлей
   if (sel.type === 'overlay' && sel.sexualImageUrl) {
     try {
       const sexImg = await psycheLoadImage(sel.sexualImageUrl);
@@ -672,7 +1062,6 @@ async function psycheRenderCard(data) {
       const dx = actualImgX + (actualImgW - dw) / 2;
       const dy = imgY + (actualImgH - dh) / 2;
 
-      // Temp canvas за overlay
       const tempCanvas = document.createElement("canvas");
       tempCanvas.width = dw;
       tempCanvas.height = dh;
@@ -699,19 +1088,41 @@ async function psycheRenderCard(data) {
     }
   }
 
-  // Рамка около изображението
   if (actualImgH > 0) {
     ctx.strokeStyle = S.accent;
     ctx.lineWidth = 2;
     ctx.strokeRect(actualImgX - 4, imgY - 4, actualImgW + 8, actualImgH + 8);
   }
 
-  // =========================================================
   // МОДЕЛИ
-  // =========================================================
   let yCursor = imgY + actualImgH + 60;
   const maxModels = 6;
-  const basic = (data.basic || []).slice(0, maxModels);
+
+  const displayModels = [];
+
+  if (data.combined && data.combined.length > 0) {
+    for (const c of data.combined) {
+      displayModels.push({
+        name: '⚠ ' + c.name,
+        weight: c.weight,
+        category: c.category
+      });
+    }
+  }
+
+  if (data.standaloneBasic && data.standaloneBasic.length > 0) {
+    for (const s of data.standaloneBasic) {
+      if (displayModels.length >= maxModels) break;
+      const basicModel = (data.basic || []).find(b => b.id === s.id);
+      displayModels.push({
+        name: s.name,
+        weight: s.weight,
+        category: basicModel ? basicModel.category : s.category
+      });
+    }
+  }
+
+  const basic = displayModels.slice(0, maxModels);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontMono}`;
@@ -750,7 +1161,7 @@ async function psycheRenderCard(data) {
   }
   ctx.textAlign = "center";
 
-  // Обобщение
+  // ОБОБЩЕНИЕ
   yCursor += 20;
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath();
@@ -767,20 +1178,14 @@ async function psycheRenderCard(data) {
   ctx.fillStyle = S.textPrimary;
   ctx.font = `22px ${S.fontHead}`;
 
-  let summaryText = "";
-if (data.combined && data.combined.length > 0) {
-  summaryText = data.combined[0].description || "";
-} else if (data.basic && data.basic.length > 0) {
-  summaryText = data.basic[0].description || "";
-}
-
+  const summaryText = data.summaryText || "";
   const sumLines = psycheWrapText(ctx, summaryText, canvas.width - 220, 5);
   sumLines.forEach((line, i) => {
     ctx.fillText(line, canvas.width / 2, yCursor + i * 32);
   });
   yCursor += sumLines.length * 32 + 30;
 
-  // Съвет
+  // СЪВЕТ
   if (yCursor < canvas.height - 250) {
     ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
     ctx.beginPath();
@@ -797,21 +1202,14 @@ if (data.combined && data.combined.length > 0) {
     ctx.fillStyle = S.textPrimary;
     ctx.font = `italic 22px ${S.fontHead}`;
 
-   let adviceText = data.adviceText || "";
-if (!adviceText && data.combined && data.combined.length > 0) {
-  adviceText = data.combined[0].advice || "";
-}
-if (!adviceText && data.basic && data.basic.length > 0) {
-  adviceText = data.basic[0].advice || "";
-}
-
+    const adviceText = data.adviceText || "";
     const advLines = psycheWrapText(ctx, adviceText, canvas.width - 220, 4);
     advLines.forEach((line, i) => {
       ctx.fillText(line, canvas.width / 2, yCursor + i * 32);
     });
   }
 
-  // Footer
+  // FOOTER
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(120, canvas.height - 130);
@@ -846,6 +1244,11 @@ function psycheOutputImage(imageBase64, data) {
       timestamp: Date.now(),
       date: data.date
     }).catch(() => {});
+  }
+
+     if (window.__isOraclePage) {
+    window.__oracleLastImage = imageBase64;
+    return;
   }
 
   const isModernUI = window.__isModernUI === true;
@@ -897,17 +1300,39 @@ function psycheDebug(cmd) {
   const text = cmd.replace(/^\/psyche\s+debug\s*/i, "").trim();
   if (!text) return "Usage: /psyche debug <текст>";
 
+  const context = psycheDetectContext(text);
   const basicModels = psycheFindBasicModels(text);
-  let out = `━━━ DEBUG: НАМЕРЕНИ МОДЕЛИ ━━━\n\n`;
+  const result = psycheActivateCombinedModels(basicModels, context);
+
+  let out = `━━━ DEBUG: НАМЕРЕНИ МОДЕЛИ ━━━\n`;
+  out += `Контекст (глобален): ${context}\n\n`;
 
   if (basicModels.length === 0) {
     out += `Няма намерени модели.\n`;
   } else {
-    for (const m of basicModels.slice(0, 15)) {
+    for (const m of basicModels.slice(0, 20)) {
       out += `${m.name} (${m.weight}/10, ${m.hits} hits)\n`;
+      out += `  Полярност: ${m.polarity}\n`;
       out += `  Думи: ${m.matchedWords.join(", ")}\n`;
+      out += `  Изрази: ${m.matchedPhrases.join(", ") || "—"}\n`;
+      out += `  Ядра: ${m.matchedStems.join(", ") || "—"}\n`;
       out += `  ImageKey: ${m.imageKey || "—"}\n`;
       out += `  Group: ${m.group}\n\n`;
+    }
+  }
+
+  if (result.combined.length > 0) {
+    out += `━━━ КОМБИНИРАНИ ━━━\n`;
+    for (const c of result.combined) {
+      out += `${c.name} (${c.weight}/10)\n`;
+      out += `  Съставни: ${c.matchedModels.join(", ")}\n\n`;
+    }
+  }
+
+  if (result.standaloneBasic.length > 0) {
+    out += `━━━ STANDALONE ━━━\n`;
+    for (const s of result.standaloneBasic) {
+      out += `${s.name} (${s.weight}/10, ${s.polarity})\n`;
     }
   }
 

@@ -54,7 +54,6 @@
 .trackSub { font-size: 12px; color: var(--text-secondary); margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
 .badge { background: rgba(0,255,136,.08); border: 1px solid rgba(0,255,136,.25); color: var(--text-accent); padding: 2px 7px; border-radius: 4px; font-size: 11px; white-space: normal; word-break: break-word; }
 
-/* DJ Admin Panel */
 #djPanel { display: none; border-color: var(--text-accent); box-shadow: 0 0 20px rgba(0,255,136,.08); }
 #djPanel.visible { display: block; }
 .formRow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
@@ -63,12 +62,30 @@
 .fieldInput { flex: 1; min-width: 150px; }
 .feedbackTxt { font-size: 12px; color: var(--text-accent); margin-top: 8px; min-height: 16px; }
 
-/* Queue & History Lists */
 .miniList { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .miniItem { background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 10px; font-size: 13px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .miniItem .mainTxt { color: var(--text-primary); word-break: break-word; }
 .miniItem .subTxt { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
 .miniItem .timeBadge { color: var(--text-accent); font-size: 11px; white-space: nowrap; }
+.hItem { align-items: center; }
+.hCover { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--border-color); background: var(--bg-secondary); }
+.hCover.ph { display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.hBody { flex: 1; min-width: 0; }
+.hLinks { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+.hLinks a { font-size: 11px; color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; padding: 2px 8px; text-decoration: none; transition: .18s; }
+.hLinks a:hover { color: var(--text-accent); border-color: var(--text-accent); }
+.trackActions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.trackActions:empty { display: none; }
+.simLabel { font-size: 11px; color: var(--text-secondary); }
+.chip { font-size: 11px; color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 12px; padding: 2px 9px; text-decoration: none; transition: .18s; }
+.chip:hover { color: var(--text-accent); border-color: var(--text-accent); }
+.modalBack { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+.modalBack.visible { display: flex; }
+.modalBox { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 10px; width: 100%; max-width: 560px; max-height: 88vh; display: flex; flex-direction: column; padding: 14px 16px; gap: 10px; }
+.modalHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.modalTitle { color: var(--text-accent); font-weight: bold; font-size: 15px; word-break: break-word; }
+.lyricsBody { margin: 0; overflow-y: auto; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 14px; line-height: 1.6; color: var(--text-primary); background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 6px; padding: 12px; flex: 1; min-height: 120px; }
+.modalNote { font-size: 11px; color: var(--text-secondary); line-height: 1.5; }
 
 .urlBox { display: flex; align-items: center; gap: 8px; margin-top: 10px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 12px; font-size: 13px; color: var(--text-secondary); overflow: hidden; }
 .urlBox code { color: var(--text-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
@@ -124,7 +141,7 @@
 <div id="radioLayout">
 <main id="radioMain">
 
-<!-- 1. НЕЗАВИСИМ DJ ПУЛТ (САМО С PIN) -->
+<!-- DJ ПУЛТ -->
 <div class="panel" id="djPanel">
 <div class="label">
 <span>🎛️ DJ Пулт — Дистанционно управление</span>
@@ -137,6 +154,10 @@
 </div>
 
 <div id="djControlsBox" style="display:none;">
+
+<!-- БЛОК 1: Qmmp -->
+<div class="panel" style="margin-top:10px; border-color:var(--text-accent);">
+<div class="label">🎵 Qmmp — локална колекция</div>
 <div class="formRow">
 <button class="btn sm" data-cmd="prev">⏮ Предишна</button>
 <button class="btn play sm" data-cmd="playpause">⏯ Play / Pause</button>
@@ -145,8 +166,6 @@
 <button class="btn sm" data-cmd="voldown">🔉 -</button>
 <button class="btn sm" data-cmd="volup">🔊 +</button>
 </div>
-
-<!-- Търсене в DJ пулта: 1) Провери -> 2) Избери -> 3) Пусни -->
 <div class="formRow">
 <input type="text" id="djSearchInput" class="fieldInput" placeholder="Търси песен (напр. nothing)...">
 <button class="btn sm" id="btnDjCheck">🔍 Провери</button>
@@ -155,13 +174,45 @@
 <select id="djSearchSelect" class="fieldSelect" style="flex:1; min-width:180px;"></select>
 <button class="btn play sm" id="btnDjPlaySelected">▶️ Пусни избраната</button>
 </div>
-
 <div class="formRow">
 <select id="djPlaylistSelect" class="fieldSelect" style="flex:1; min-width:160px;">
 <option value="">-- Избери плейлист --</option>
 </select>
 <button class="btn sm" id="btnDjLoadPl">📂 Пусни плейлист</button>
 </div>
+<div class="formRow">
+<button class="btn sm" id="btnDjChangePin">🔑 Смени PIN</button>
+</div>
+</div>
+
+<!-- БЛОК 2: Spotify -->
+<div class="panel" style="margin-top:10px; border-color:#1db954;">
+<div class="label">🎧 Spotify</div>
+<div class="formRow">
+<button class="btn sm" data-spotify="play">▶️ Play</button>
+<button class="btn sm" data-spotify="pause">⏸ Pause</button>
+<button class="btn sm" data-spotify="next">⏭ Next</button>
+<button class="btn sm" data-spotify="prev">⏮ Prev</button>
+</div>
+</div>
+
+<!-- БЛОК 3: YouTube -->
+<div class="panel" style="margin-top:10px; border-color:#ff0000;">
+<div class="label">📺 YouTube</div>
+<div class="formRow">
+<input type="text" id="ytSearchInput" class="fieldInput" placeholder="Търси в YouTube (напр. Васко Жабата)...">
+<button class="btn sm" id="btnYtCheck">🔍 Провери</button>
+</div>
+<div class="formRow" id="ytSearchResRow" style="display:none;">
+<select id="ytSearchSelect" class="fieldSelect" style="flex:1; min-width:200px;"></select>
+<button class="btn play sm" id="btnYtPlaySelected">▶️ Пусни избраната</button>
+</div>
+<div class="label" style="margin-top:14px;">Чакащи YouTube заявки (<span id="ytQueueCount">0</span>)</div>
+<div class="miniList" id="ytQueueList">
+<div style="color:var(--text-secondary); font-size:12px;">Няма чакащи YouTube заявки.</div>
+</div>
+</div>
+
 </div>
 <div id="djFeedback" class="feedbackTxt"></div>
 </div>
@@ -208,6 +259,7 @@
 <div class="trackTitle" id="trackTitle">Сега свири: —</div>
 <div class="trackArtist" id="trackArtist"></div>
 <div class="trackSub" id="trackSub"></div>
+<div class="trackActions" id="trackActions"></div>
 </div>
 </div>
 </div>
@@ -217,14 +269,14 @@
 <canvas id="eqCanvas"></canvas>
 </div>
 
-<!-- 2. ПУБЛИЧЕН ПАНЕЛ ЗА ПОЗДРАВИ (ОТДЕЛЕН ОТ DJ ПУЛТА) -->
+<!-- ПУБЛИЧЕН ПАНЕЛ ЗА ПОЗДРАВИ -->
 <div class="panel">
 <div class="label">
 <span>💌 Поздрави от слушатели</span>
-<span style="color:var(--text-accent); font-size:11px;">Ефир: 8:00 – 20:00 ч.</span>
+<span style="color:var(--text-accent); font-size:11px;">Ефир: 9:00 – 23:00 ч.</span>
 </div>
 <div style="font-size:12px; color:var(--text-secondary);">
-Запиши поздрав по всяко време — той влиза в опашката и звучи в ефир с глас между <b>8:00 и 20:00 ч.</b>
+Запиши поздрав по всяко време — той влиза в опашката и звучи в ефир с глас между <b>9:00 и 23:00 ч.</b>
 </div>
 
 <div class="formRow">
@@ -250,7 +302,7 @@
 </div>
 </div>
 
-<!-- 3. ПЛЕЙЪР И ЗВУК -->
+<!-- ПЛЕЙЪР И ЗВУК -->
 <div class="panel">
 <div class="label">Плейър</div>
 <div class="volumeRow">
@@ -265,9 +317,9 @@
 </div>
 </div>
 
-<!-- 4. ИСТОРИЯ НА ПОСЛЕДНИТЕ 10 ПЕСНИ -->
+<!-- ИСТОРИЯ -->
 <div class="panel">
-<div class="label">🕒 Последни 10 пуснати песни</div>
+<div class="label">🕒 Коя беше тази песен? <span style="color:var(--text-secondary); font-size:11px;">последните 10</span></div>
 <div class="miniList" id="historyList">
 <div style="color:var(--text-secondary); font-size:12px;">Все още няма записана история.</div>
 </div>
@@ -275,6 +327,18 @@
 
 </div>
 </main>
+</div>
+
+<!-- Попъп за текст -->
+<div id="lyricsModal" class="modalBack" aria-hidden="true">
+<div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="lyricsTitle">
+<div class="modalHead">
+<div id="lyricsTitle" class="modalTitle">Текст</div>
+<button class="btn sm" id="lyricsClose" type="button" aria-label="Затвори">✕</button>
+</div>
+<pre id="lyricsBody" class="lyricsBody"></pre>
+<div class="modalNote">Текстът е зареден от <b>LRCLIB.net</b>. Авторските права върху текстовете принадлежат на съответните автори и издатели. Показва се само за информация.</div>
+</div>
 </div>
 
 <audio id="player" preload="none" crossorigin="anonymous" style="display:none;"></audio>
@@ -308,7 +372,6 @@
 	const coverImg      = document.getElementById("albumCoverImg");
 	const coverFallback = document.getElementById("coverFallback");
 
-	// DJ Elements
 	const djPanel         = document.getElementById("djPanel");
 	const djAuthBox       = document.getElementById("djAuthBox");
 	const djControlsBox   = document.getElementById("djControlsBox");
@@ -318,7 +381,6 @@
 	const djSearchResRow  = document.getElementById("djSearchResRow");
 	const djSearchSelect  = document.getElementById("djSearchSelect");
 
-	// Greetings Elements
 	const greetSelectRow  = document.getElementById("greetSelectRow");
 	const greetSongSelect = document.getElementById("greetSongSelect");
 	const greetFeedback   = document.getElementById("greetFeedback");
@@ -335,6 +397,145 @@
 
 	setInterval(() => { clock.textContent = new Date().toTimeString().slice(0,8); }, 1000);
 
+	const trackActionsEl = document.getElementById("trackActions");
+	const lyricsModal    = document.getElementById("lyricsModal");
+	const lyricsTitleEl  = document.getElementById("lyricsTitle");
+	const lyricsBodyEl   = document.getElementById("lyricsBody");
+	let extrasKey = "";
+
+	function renderExtras(m) {
+		const parts = [];
+		if (m.lyrics_state === "ok") parts.push(`<button class="btn sm" id="btnLyrics" type="button">📜 Текст</button>`);
+		const sim = Array.isArray(m.similar) ? m.similar.filter(n => typeof n === "string" && n).slice(0, 5) : [];
+		if (sim.length) {
+			parts.push(`<span class="simLabel">Подобни:</span>` + sim.map(n =>
+				`<a class="chip" href="https://music.youtube.com/search?q=${encodeURIComponent(n)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`
+			).join(""));
+		}
+		const html = parts.join("");
+		if (html !== extrasKey) { extrasKey = html; trackActionsEl.innerHTML = html; }
+	}
+
+	function closeLyrics() {
+		lyricsModal.classList.remove("visible");
+		lyricsModal.setAttribute("aria-hidden", "true");
+	}
+
+	async function openLyrics() {
+		const m = lastMeta;
+		if (!m) return;
+		lyricsTitleEl.textContent = (m.title || "") + (m.artist ? " — " + m.artist : "");
+		lyricsBodyEl.textContent = "Зареждане…";
+		lyricsModal.classList.add("visible");
+		lyricsModal.setAttribute("aria-hidden", "false");
+		try {
+			const res = await fetch(FIREBASE_DB + "/atmos_lyrics/current.json?t=" + Date.now());
+			const d = await res.json();
+			lyricsBodyEl.textContent = (d && d.id === m.track_id && d.text)
+				? d.text : "Текстът за тази песен не е наличен (или песента току-що е сменена).";
+		} catch (_) {
+			lyricsBodyEl.textContent = "Грешка при зареждане на текста.";
+		}
+	}
+
+	trackActionsEl.addEventListener("click", e => { if (e.target.closest("#btnLyrics")) openLyrics(); });
+	document.getElementById("lyricsClose").addEventListener("click", closeLyrics);
+	lyricsModal.addEventListener("click", e => { if (e.target === lyricsModal) closeLyrics(); });
+	document.addEventListener("keydown", e => { if (e.key === "Escape") closeLyrics(); });
+
+	const thumbData = new Map();
+	const thumbPending = new Set();
+	let lastHistoryKey = "";
+
+	async function loadThumb(img) {
+		const id = img.dataset.thumb;
+		const fail = () => {
+			const ph = document.createElement("div");
+			ph.className = "hCover ph"; ph.textContent = "🎵";
+			if (img.isConnected) img.replaceWith(ph);
+		};
+		if (!id) return fail();
+		if (!thumbData.has(id) && !thumbPending.has(id)) {
+			thumbPending.add(id);
+			try {
+				const res = await fetch(FIREBASE_DB + "/atmos_cover/thumbs/" + encodeURIComponent(id) + ".json");
+				const v = await res.json();
+				if (typeof v === "string" && /^data:image\//.test(v)) {
+					thumbData.set(id, v);
+					if (thumbData.size > 40) thumbData.delete(thumbData.keys().next().value);
+				}
+			} catch (_) {}
+			thumbPending.delete(id);
+		}
+		const src = thumbData.get(id);
+		if (src && img.isConnected) img.src = src; else fail();
+	}
+
+	let lastMeta = null;
+	let currentTrackId = "";
+	let shownCoverKey = "";
+
+	function hideCover() {
+		coverImg.style.display = "none";
+		coverFallback.style.display = "block";
+	}
+
+	function showCover(src, onFail) {
+		coverImg.onload = () => {
+			coverImg.style.display = "block";
+			coverFallback.style.display = "none";
+			updateMediaSession();
+		};
+		coverImg.onerror = () => { hideCover(); if (onFail) onFail(); };
+		coverImg.src = src;
+	}
+
+	async function applyCover(m) {
+		const key = (m.track_id || "") + "|" + (m.cover_state || "") + "|" + (m.cover || "");
+		if (key === shownCoverKey) return;
+		shownCoverKey = key;
+		currentTrackId = m.track_id || "";
+		const fallback = () => updateCoverArt(m.artist || "", m.title || "");
+
+		if (m.cover_state === "ok" && /^https:\/\//i.test(m.cover || "")) {
+			showCover(m.cover, fallback);
+		} else if (m.cover_state === "local") {
+			try {
+				const res = await fetch(FIREBASE_DB + "/atmos_cover/current.json?t=" + Date.now());
+				const c = await res.json();
+				if ((m.track_id || "") !== currentTrackId) return;
+				if (c && c.id === m.track_id && /^data:image\//.test(c.data || "")) { showCover(c.data, fallback); return; }
+			} catch (_) {}
+			fallback();
+		} else if (m.cover_state === "pending") {
+			hideCover();
+		} else {
+			fallback();
+		}
+	}
+
+	let msKey = "";
+	function updateMediaSession(force = false) {
+		if (!("mediaSession" in navigator) || !lastMeta) return;
+		const title  = lastMeta.title || lastMeta.display || "Атмос Радио";
+		const artist = lastMeta.artist || "";
+		const album  = lastMeta.album || "Атмос Радио";
+		const artSrc = (coverImg.style.display === "block" && coverImg.src) ? coverImg.src : "";
+		const key = [title, artist, album, artSrc].join("\u0001");
+		if (!force && key === msKey) return;
+		msKey = key;
+		try {
+			navigator.mediaSession.metadata = new MediaMetadata({
+				title, artist, album,
+				artwork: artSrc ? [{ src: artSrc, sizes: "300x300" }] : []
+			});
+		} catch (e) {
+			console.warn("[mediaSession]", e);
+			try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album }); }
+			catch (e2) { console.warn("[mediaSession text]", e2); }
+		}
+	}
+
 	async function updateCoverArt(artist, title) {
 		const query = `${artist} ${title}`.trim();
 		if (!query || query.includes("Няма")) {
@@ -349,16 +550,22 @@
 			const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=1`);
 			const json = await res.json();
 			if (json.results && json.results.length > 0 && json.results[0].artworkUrl100) {
-				coverImg.src = json.results[0].artworkUrl100.replace("100x100", "300x300");
+				coverImg.onerror = () => hideCover();
 				coverImg.onload = () => {
 					coverImg.style.display = "block";
 					coverFallback.style.display = "none";
+					updateMediaSession();
 				};
+				coverImg.src = json.results[0].artworkUrl100.replace("100x100", "300x300");
 				return;
 			}
 		} catch (_) {}
 		coverImg.style.display = "none";
 		coverFallback.style.display = "block";
+	}
+
+	function esc(s) {
+		return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 	}
 
 	function getTodayStr() {
@@ -369,124 +576,187 @@
 	}
 
 	function populateSelectWithTracks(selectEl, results) {
-		selectEl.innerHTML = results.map(r => {
+		const MAX_OPTIONS = 50;
+		const shown = results.slice(0, MAX_OPTIONS);
+		selectEl.innerHTML = shown.map(r => {
 			const val = JSON.stringify({ pl_id: r.pl_id, track: r.track, name: r.name });
-			return `<option value='${val.replace(/'/g, "&apos;")}'>${r.name} [${r.pl_name}]</option>`;
+			const safeVal = val.replace(/'/g, "&apos;");
+			const safeName = esc(r.name);
+			return `<option value='${safeVal}'>${safeName}${r.pl_name ? " [" + esc(r.pl_name) + "]" : ""}</option>`;
 		}).join("");
+		if (results.length > MAX_OPTIONS) {
+			selectEl.innerHTML += `<option disabled>… още ${results.length - MAX_OPTIONS} (стесни търсенето)</option>`;
+		}
 	}
 	
 	async function fetchFirebase() {
+		let data = null;
 		try {
 			const res = await fetch(FIREBASE_DB + "/atmos_radio.json?t=" + Date.now());
 			if (!res.ok) throw new Error("HTTP " + res.status);
-			const data = await res.json();
-			
-			if (data) {
-				// 1. Метаданни
-				if (data.meta) {
-					const m = data.meta;
-					sListeners.textContent = m.listeners ?? 0;
-					trackTitleEl.textContent = m.title || m.display || "—";
-					trackArtistEl.textContent = m.artist || "";
+			data = await res.json();
+			if (!data) return null;
 
-					const badges = [];
-					if (m.album) badges.push(`💿 ${m.album}`);
-					if (m.year) badges.push(`📅 ${m.year}`);
-					if (m.genre) badges.push(`🏷️ ${m.genre}`);
-					trackSubEl.innerHTML = badges.map(b => `<span class="badge">${b}</span>`).join("");
+			if (data.meta) {
+				const m = data.meta;
+				lastMeta = m;
+				updateMediaSession();
+				sListeners.textContent = m.listeners ?? 0;
+				trackTitleEl.textContent = m.title || m.display || "—";
+				trackArtistEl.textContent = m.artist || "";
 
-					updateCoverArt(m.artist || "", m.title || "");
-				}
+				const badges = [];
+				if (m.album) badges.push(`💿 ${m.album}`);
+				if (m.year) badges.push(`📅 ${m.year}`);
+				if (m.genre) badges.push(`🏷️ ${m.genre}`);
+				trackSubEl.innerHTML = badges.map(b => `<span class="badge">${esc(b)}</span>`).join("");
 
-				// 2. Плейлисти за DJ пулта
-				if (Array.isArray(data.playlists)) {
-					const currentVal = djPlaylistSel.value;
-					const opts = ['<option value="">-- Избери плейлист --</option>']
-						.concat(data.playlists.map(p => `<option value="${p.id}">${p.name}</option>`));
-					if (djPlaylistSel.innerHTML !== opts.join("")) {
-						djPlaylistSel.innerHTML = opts.join("");
-						djPlaylistSel.value = currentVal;
-					}
-				}
+				renderExtras(m);
+				applyCover(m);
+			}
 
-				// 3. Статус на DJ команди
-				if (data.cmd_status && data.cmd_status.ts && data.cmd_status.ts !== lastCmdStatusTs) {
-					lastCmdStatusTs = data.cmd_status.ts;
-					djFeedback.textContent = data.cmd_status.msg;
-				}
-
-				// 4. Резултати от търсенето (за DJ или за Поздрави)
-				if (data.search_res && data.search_res.ts && data.search_res.ts !== lastSearchResTs) {
-					lastSearchResTs = data.search_res.ts;
-					const resArr = data.search_res.results || [];
-					if (data.search_res.target === "dj") {
-						if (resArr.length > 0) {
-							populateSelectWithTracks(djSearchSelect, resArr);
-							djSearchResRow.style.display = "flex";
-							djFeedback.textContent = `✅ Намерени ${resArr.length} съвпадения.`;
-						} else {
-							djSearchResRow.style.display = "none";
-							djFeedback.textContent = "❌ Няма намерени песни.";
-						}
-					} else {
-						if (resArr.length > 0) {
-							populateSelectWithTracks(greetSongSelect, resArr);
-							greetSelectRow.style.display = "flex";
-							greetFeedback.textContent = `✅ Намерени ${resArr.length} песни. Избери от списъка и попълни името си!`;
-						} else {
-							greetSelectRow.style.display = "none";
-							greetFeedback.textContent = "❌ Не е намерена такава песен в колекцията.";
-						}
-					}
-				}
-
-				// 5. Опашка с поздрави за днес
-				const today = getTodayStr();
-				const gObj = data.greetings || {};
-				const validGreetings = Object.values(gObj)
-					.filter(g => g && g.date === today)
-					.sort((a, b) => (a.ts || 0) - (b.ts || 0));
-
-				queueCount.textContent = validGreetings.length;
-				if (validGreetings.length > 0) {
-					greetingsList.innerHTML = validGreetings.map((g, idx) => `
-						<div class="miniItem">
-							<div>
-								<div class="mainTxt"><b>#${idx + 1} ${g.sender}</b> → ${g.track_name}</div>
-								${g.message ? `<div class="subTxt">"${g.message}"</div>` : ""}
-							</div>
-							<div class="timeBadge">${g.time || ""}</div>
-						</div>
-					`).join("");
-				} else {
-					greetingsList.innerHTML = `<div style="color:var(--text-secondary); font-size:12px;">Няма записани поздрави в момента.</div>`;
-				}
-
-				// 6. История на последните 10 песни
-				if (Array.isArray(data.history) && data.history.length > 0) {
-					historyList.innerHTML = data.history.map((h, i) => `
-						<div class="miniItem">
-							<div class="mainTxt">${i + 1}. ${h.display}</div>
-							<div class="timeBadge">${h.time || ""}</div>
-						</div>
-					`).join("");
-				}
-				
-				// 7. Стрийм URL
-				if (data.url) {
-					const newUrl = data.url.endsWith("/audio.mp3") ? data.url : data.url + "/audio.mp3";
-					if (STREAM_URL !== newUrl) {
-						STREAM_URL = newUrl;
-						streamUrlCode.textContent = STREAM_URL;
-					}
-					return true;
+			if (Array.isArray(data.playlists)) {
+				const currentVal = djPlaylistSel.value;
+				const opts = ['<option value="">-- Избери плейлист --</option>']
+					.concat(data.playlists.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`));
+				if (djPlaylistSel.innerHTML !== opts.join("")) {
+					djPlaylistSel.innerHTML = opts.join("");
+					djPlaylistSel.value = currentVal;
 				}
 			}
-			STREAM_URL = null;
-			streamUrlCode.textContent = "няма активен поток";
-			return false;
+
+			if (data.cmd_status && data.cmd_status.ts && data.cmd_status.ts !== lastCmdStatusTs) {
+				lastCmdStatusTs = data.cmd_status.ts;
+				djFeedback.textContent = data.cmd_status.msg;
+			}
+
+			if (data.search_res && data.search_res.ts && data.search_res.ts !== lastSearchResTs) {
+				lastSearchResTs = data.search_res.ts;
+				const resArr = data.search_res.results || [];
+				if (data.search_res.target === "youtube") {
+					if (resArr.length > 0) {
+						const select = document.getElementById("ytSearchSelect");
+						select.innerHTML = resArr.map(r => {
+							const val = JSON.stringify({ url: r.url, title: r.title });
+							const safeVal = val.replace(/'/g, "&apos;");
+							const safeTitle = esc(r.title);
+							return `<option value='${safeVal}'>${safeTitle}</option>`;
+						}).join("");
+						document.getElementById("ytSearchResRow").style.display = "flex";
+						djFeedback.textContent = `✅ Намерени ${resArr.length} резултата в YouTube.`;
+					} else {
+						document.getElementById("ytSearchResRow").style.display = "none";
+						djFeedback.textContent = "❌ Няма намерени резултати в YouTube.";
+					}
+				} else if (data.search_res.target === "dj") {
+					if (resArr.length > 0) {
+						populateSelectWithTracks(djSearchSelect, resArr);
+						djSearchResRow.style.display = "flex";
+						djFeedback.textContent = `✅ Намерени ${resArr.length} съвпадения.`;
+					} else {
+						djSearchResRow.style.display = "none";
+						djFeedback.textContent = "❌ Няма намерени песни.";
+					}
+				} else {
+					if (resArr.length > 0) {
+						populateSelectWithTracks(greetSongSelect, resArr);
+						greetSelectRow.style.display = "flex";
+						greetFeedback.textContent = `✅ Намерени ${resArr.length} песни. Избери от списъка и попълни името си!`;
+					} else {
+						greetSelectRow.style.display = "none";
+						greetFeedback.textContent = "❌ Не е намерена такава песен в колекцията.";
+					}
+				}
+			}
+
+			const today = getTodayStr();
+			const gObj = data.greetings || {};
+			const validGreetings = Object.values(gObj)
+				.filter(g => g && g.date === today)
+				.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+			queueCount.textContent = validGreetings.length;
+			if (validGreetings.length > 0) {
+				greetingsList.innerHTML = validGreetings.map((g, idx) => `
+					<div class="miniItem">
+						<div>
+							<div class="mainTxt"><b>#${idx + 1} ${esc(g.sender)}</b> → ${esc(g.track_name)}</div>
+							${g.message ? `<div class="subTxt">"${esc(g.message)}"</div>` : ""}
+						</div>
+						<div class="timeBadge">${esc(g.time || "")}</div>
+					</div>
+				`).join("");
+			} else {
+				greetingsList.innerHTML = `<div style="color:var(--text-secondary); font-size:12px;">Няма записани поздрави в момента.</div>`;
+			}
+
+			const ytQueue = data.youtube_queue || {};
+			const ytItems = Object.values(ytQueue).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+			document.getElementById("ytQueueCount").textContent = ytItems.length;
+			if (ytItems.length > 0) {
+				document.getElementById("ytQueueList").innerHTML = ytItems.map((item, idx) => `
+					<div class="miniItem">
+						<div>
+							<div class="mainTxt"><b>#${idx + 1}</b> ${esc(item.title || item.url)}</div>
+						</div>
+						<div class="timeBadge">${new Date(item.ts).toTimeString().slice(0,5)}</div>
+					</div>
+				`).join("");
+			} else {
+				document.getElementById("ytQueueList").innerHTML = `<div style="color:var(--text-secondary); font-size:12px;">Няма чакащи YouTube заявки.</div>`;
+			}
+
+			const historyKey = Array.isArray(data.history) ? JSON.stringify(data.history) : "";
+			if (Array.isArray(data.history) && data.history.length > 0 && historyKey !== lastHistoryKey) {
+				lastHistoryKey = historyKey;
+				historyList.innerHTML = data.history.map((h, i) => {
+					const q = encodeURIComponent((h.artist && h.title) ? `${h.artist} ${h.title}` : (h.display || ""));
+					const thumb = /^https:\/\//i.test(h.cover || "")
+						? `<img class="hCover" src="${esc(h.cover)}" alt="" loading="lazy">`
+						: (h.thumb && h.id)
+							? (thumbData.has(h.id)
+								? `<img class="hCover" src="${esc(thumbData.get(h.id))}" alt="">`
+								: `<img class="hCover" data-thumb="${esc(h.id)}" alt="">`)
+							: `<div class="hCover ph">🎵</div>`;
+					return `
+					<div class="miniItem hItem">
+						${thumb}
+						<div class="hBody">
+							<div class="mainTxt">${i + 1}. ${esc(h.display)}</div>
+							<div class="hLinks">
+								<a href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener noreferrer">Spotify</a>
+								<a href="https://music.youtube.com/search?q=${q}" target="_blank" rel="noopener noreferrer">YouTube Music</a>
+							</div>
+						</div>
+						<div class="timeBadge">${esc(h.time || "")}</div>
+					</div>`;
+				}).join("");
+				historyList.querySelectorAll("img.hCover[data-thumb]").forEach(img => loadThumb(img));
+				historyList.querySelectorAll("img.hCover").forEach(img => {
+					img.addEventListener("error", () => {
+						const ph = document.createElement("div");
+						ph.className = "hCover ph";
+						ph.textContent = "🎵";
+						img.replaceWith(ph);
+					}, { once: true });
+				});
+			}
+			
+			if (data.url) {
+				const newUrl = data.url.endsWith("/audio.mp3") ? data.url : data.url + "/audio.mp3";
+				if (STREAM_URL !== newUrl) {
+					STREAM_URL = newUrl;
+					streamUrlCode.textContent = STREAM_URL;
+				}
+			} else {
+				STREAM_URL = null;
+				streamUrlCode.textContent = "няма активен поток";
+			}
+
+			return data;
 		} catch(e) {
-			return false;
+			console.warn("[fetchFirebase]", e);
+			return data;
 		}
 	}
 	
@@ -507,20 +777,55 @@
 		stateTxt.className = "stateTxt " + (on ? "on" : "");
 		stateTxt.textContent = on ? "работи" : "спрян";
 		live.classList.toggle("on", on);
-	}
-
-	async function tick() {
-		const hasStream = await fetchFirebase();
-		if (sCheck) sCheck.textContent = new Date().toTimeString().slice(0,8);
-		
-		if (hasStream) {
-			if (!isOnline) { showOnline(); isOnline = true; }
-		} else {
-			if (isOnline) { showOffline(); isOnline = false; stopAudio(); }
+		if ("mediaSession" in navigator) {
+			try { navigator.mediaSession.playbackState = on ? "playing" : "paused"; } catch (_) {}
+			if (on) updateMediaSession(true);
 		}
 	}
 
-	// Заявка за търсене към Studio Worker-а
+	const BAD_TICKS_TO_OFFLINE = 3;
+	let badTicks = 0;
+	let wantPlaying = false;
+	let reconnectTimer = null;
+	let reconnectAttempts = 0;
+
+	let tickRunning = false;
+	let lastTickAt = 0;
+	async function tick() {
+		if (tickRunning) return;
+		tickRunning = true;
+		try { await tickInner(); } finally { tickRunning = false; lastTickAt = Date.now(); }
+	}
+
+	async function tickInner() {
+		const data = await fetchFirebase();
+		if (sCheck) sCheck.textContent = new Date().toTimeString().slice(0,8);
+
+		let hasStream = false;
+		if (data && data.url) {
+			const hb = Number(data.heartbeat) || 0;
+			hasStream = hb > 0 && (Date.now() - hb) < 60000;
+		}
+
+		const unreachable = (data === null);
+		const audioFlowing = !player.paused && !player.ended && player.readyState >= 3;
+		if (unreachable && audioFlowing) return;
+
+		if (hasStream) {
+			badTicks = 0;
+			if (!isOnline) {
+				showOnline(); isOnline = true;
+				if (wantPlaying) { reconnectAttempts = 0; play(); }
+			}
+		} else {
+			badTicks++;
+			if (isOnline && badTicks >= BAD_TICKS_TO_OFFLINE) {
+				showOffline(); isOnline = false;
+				stopAudio(false);
+			}
+		}
+	}
+
 	async function requestSearch(query, target) {
 		await fetch(FIREBASE_DB + "/atmos_radio/search_req.json", {
 			method: "PUT",
@@ -530,7 +835,6 @@
 		setTimeout(fetchFirebase, 1200);
 	}
 
-	// === DJ ПУЛТ ЛОГИКА ===
 	function unlockDjUI(pin) {
 		savedPin = pin;
 		localStorage.setItem("atmos_dj_pin", pin);
@@ -540,6 +844,19 @@
 	}
 
 	if (savedPin) unlockDjUI(savedPin);
+
+	const btnChangePin = document.getElementById("btnDjChangePin");
+	if (btnChangePin) {
+		btnChangePin.addEventListener("click", () => {
+			savedPin = "";
+			localStorage.removeItem("atmos_dj_pin");
+			djPinInput.value = "";
+			djAuthBox.style.display = "flex";
+			djControlsBox.style.display = "none";
+			djFeedback.textContent = "🔑 Въведи новия PIN и натисни „Отключи“.";
+			djPinInput.focus();
+		});
+	}
 
 	document.getElementById("btnToggleDj").addEventListener("click", () => djPanel.classList.toggle("visible"));
 	document.getElementById("djTrigger").addEventListener("click", () => djPanel.classList.toggle("visible"));
@@ -564,6 +881,10 @@
 		btn.addEventListener("click", () => sendDjCommand(btn.dataset.cmd));
 	});
 
+	document.querySelectorAll("[data-spotify]").forEach(btn => {
+		btn.addEventListener("click", () => sendDjCommand("spotify_" + btn.dataset.spotify));
+	});
+
 	document.getElementById("btnDjCheck").addEventListener("click", () => {
 		const q = document.getElementById("djSearchInput").value.trim();
 		if (!q) return;
@@ -582,7 +903,20 @@
 		if (pl) sendDjCommand("load_playlist", pl);
 	});
 
-	// === ПУБЛИЧНИ ПОЗДРАВИ ЛОГИКА ===
+	document.getElementById("btnYtCheck").addEventListener("click", () => {
+		const q = document.getElementById("ytSearchInput").value.trim();
+		if (!q) return;
+		djFeedback.textContent = "⏳ Търсене в YouTube...";
+		requestSearch(q, "youtube");
+	});
+
+	document.getElementById("btnYtPlaySelected").addEventListener("click", () => {
+		const sel = document.getElementById("ytSearchSelect");
+		if (!sel.value) return;
+		const obj = JSON.parse(sel.value);
+		sendDjCommand("youtube_play", obj.url);
+	});
+
 	document.getElementById("btnGreetCheck").addEventListener("click", () => {
 		const q = document.getElementById("greetSearchInput").value.trim();
 		if (!q) {
@@ -625,15 +959,14 @@
 
 		document.getElementById("greetMsgInput").value = "";
 		const h = now.getHours();
-		if (h >= 18 && h < 20) {
+		if (h % 2 != 0) {
 			greetFeedback.textContent = "✅ Поздравът е в опашката и ще прозвучи веднага след текущата песен!";
 		} else {
-			greetFeedback.textContent = "✅ Поздравът е записан! Ще прозвучи в ефир между 18:00 и 20:00 ч.";
+			greetFeedback.textContent = "✅ Поздравът е записан! Ще прозвучи в ефир в следващия час.";
 		}
 		fetchFirebase();
 	});
 
-	// === АУДИО ПЛЕЙЪР И ЕКВАЛАЙЗЕР ===
 	document.getElementById("btnCopy").addEventListener("click", async () => {
 		if (!STREAM_URL) return;
 		try { await navigator.clipboard.writeText(STREAM_URL); } catch (_) {}
@@ -689,17 +1022,51 @@
 		
 		player.src = STREAM_URL + "?cb=" + Date.now();
 		player.volume = volume.value / 100;
-		player.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+		player.play().then(() => { setPlaying(true); reconnectAttempts = 0; })
+			.catch(() => { setPlaying(false); scheduleReconnect(4000); });
 	}
 	
-	function stopAudio() {
+	function stopAudio(byUser = true) {
+		if (byUser) wantPlaying = false;
+		clearTimeout(reconnectTimer); reconnectTimer = null;
 		player.pause();
 		player.removeAttribute("src");
 		setPlaying(false);
 	}
 	
-	btnPlay.addEventListener("click", play);
-	btnPause.addEventListener("click", stopAudio);
+	if ("mediaSession" in navigator) {
+		try {
+			navigator.mediaSession.setActionHandler("play", () => { wantPlaying = true; reconnectAttempts = 0; play(); });
+			navigator.mediaSession.setActionHandler("pause", () => stopAudio(true));
+			navigator.mediaSession.setActionHandler("stop", () => stopAudio(true));
+		} catch (_) {}
+	}
+
+	function scheduleReconnect(delay) {
+		if (!wantPlaying || reconnectTimer || reconnectAttempts >= 6) return;
+		reconnectAttempts++;
+		reconnectTimer = setTimeout(() => {
+			reconnectTimer = null;
+			if (wantPlaying && isOnline) play();
+		}, delay);
+	}
+	
+	player.addEventListener("error", () => {
+		if (player.getAttribute("src")) { setPlaying(false); scheduleReconnect(2000); }
+	});
+	player.addEventListener("ended", () => { setPlaying(false); scheduleReconnect(1500); });
+	player.addEventListener("playing", () => updateMediaSession(true));
+	player.addEventListener("loadedmetadata", () => updateMediaSession(true));
+	document.addEventListener("visibilitychange", () => {
+		if (document.visibilityState === "visible") { tick(); updateMediaSession(true); }
+	});
+	window.addEventListener("online", () => tick());
+	player.addEventListener("timeupdate", () => {
+		if (Date.now() - lastTickAt > 5000) tick();
+	});
+	
+	btnPlay.addEventListener("click", () => { wantPlaying = true; reconnectAttempts = 0; play(); });
+	btnPause.addEventListener("click", () => stopAudio(true));
 	
 	volume.addEventListener("input", () => {
 		player.volume = volume.value / 100;

@@ -98,162 +98,21 @@ function psycheWrapText(ctx, text, maxWidth, maxLines) {
 }
 
 /* =========================================================
-   КОНТЕКСТ
+   ЕЗИКОВО ЯДРО v5 — токени, корени, наставки, полярност
+   (замества стария подход със substring / indexOf)
 ========================================================= */
 
-function psycheDetectContext(text) {
-  const lower = " " + text.toLowerCase() + " ";
-  const posWords = window.atmosPsychePositiveWords || [];
-  const negWords = window.atmosPsycheNegativeWords || [];
+const PSYCHE_SHORT_ENDINGS = new Set(['', 'а', 'я', 'та', 'ът', 'ят', 'и', 'е', 'ове', 'ите', 'то', 'ата']);
+const PSYCHE_CLITICS = new Set(['се', 'си', 'го', 'я', 'ги', 'ме', 'те', 'ви', 'им', 'му', 'ѝ', 'ще', 'да', 'съм', 'бях', 'беше', 'ли', 'вече', 'пак', 'май', 'все', 'толкова', 'много']);
+const PSYCHE_NEGATION_WORDS = new Set(['не', 'без', 'нито', 'никога', 'няма', 'липсва', 'нямам', 'нямаше', 'невъзможно']);
+const PSYCHE_VERB_PREFIXES = ['из', 'раз', 'пре', 'при'];
+const PSYCHE_KIND_POINTS = { stem: 1, word: 2, phrase: 3 };
+const PSYCHE_KIND_RANK = { stem: 1, word: 2, phrase: 3 };
+const PSYCHE_WEAK_FACTOR = 0.4;
+const PSYCHE_REPEAT_FACTOR = 0.5;
+const PSYCHE_MIN_SCORE = 4;      // baseWeight * точки — под това моделът се отхвърля
+const PSYCHE_WEIGHT_SCALE = 14;  // скала на насищане: 10 * (1 - e^(-x/SCALE))
 
-  let posScore = 0;
-  let negScore = 0;
-
-  for (const w of posWords) {
-    const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w, "gi");
-    const matches = lower.match(regex);
-    if (matches) posScore += matches.length;
-  }
-
-  for (const w of negWords) {
-    const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w, "gi");
-    const matches = lower.match(regex);
-    if (matches) negScore += matches.length;
-  }
-
-  if (posScore > negScore) return 'positive';
-  if (negScore > posScore) return 'negative';
-  return 'neutral';
-}
-
-function psycheDetectContextForModel(text, model, windowSize = 8) {
-  const lower = " " + text.toLowerCase() + " ";
-  const posWords = window.atmosPsychePositiveWords || [];
-  const negWords = window.atmosPsycheNegativeWords || [];
-
-  const positions = [];
-  const allRoots = [
-    ...(model.phrases || []),
-    ...(model.stems || []),
-    ...(model.words || [])
-  ];
-
-  for (const root of allRoots) {
-    const r = root.toLowerCase();
-    let idx = 0;
-    while ((idx = lower.indexOf(r, idx)) !== -1) {
-      positions.push(idx);
-      idx += r.length;
-    }
-  }
-
-  if (positions.length === 0) return 'neutral';
-
-  let posScore = 0;
-  let negScore = 0;
-
-  for (const pos of positions) {
-    const start = Math.max(0, pos - windowSize * 6);
-    const end = Math.min(lower.length, pos + windowSize * 6);
-    const contextWindow = lower.substring(start, end);
-
-    for (const w of posWords) {
-      const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w, "gi");
-      const matches = contextWindow.match(regex);
-      if (matches) posScore += matches.length;
-    }
-
-    for (const w of negWords) {
-      const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w, "gi");
-      const matches = contextWindow.match(regex);
-      if (matches) negScore += matches.length;
-    }
-  }
-
-  if (posScore > negScore) return 'positive';
-  if (negScore > posScore) return 'negative';
-  return 'neutral';
-}
-
-/* =========================================================
-   ПРОВЕРКИ
-========================================================= */
-
-function psycheCheckPhrase(text, phrase) {
-  if (!phrase) return false;
-  const lower = text.toLowerCase();
-  const p = phrase.toLowerCase();
-  return lower.includes(p);
-}
-
-function psycheCheckWord(text, word) {
-  if (!word) return false;
-  const lower = " " + text.toLowerCase() + " ";
-  const w = word.toLowerCase();
-  const regex = new RegExp("(^|[\\s.,!?;:()\\-—\"'«»])" + w + "([\\s.,!?;:()\\-—\"'«»]|$)", "gi");
-  return regex.test(lower);
-}
-
-function psycheCheckStem(text, stem, endings, negations, blacklist) {
-  if (!stem) return { found: false, positions: [] };
-
-  const lower = " " + text.toLowerCase() + " ";
-  const s = stem.toLowerCase();
-  const positions = [];
-
-  let idx = 0;
-  while ((idx = lower.indexOf(s, idx)) !== -1) {
-    const before = lower[idx - 1];
-    const isLeftBoundary = /[\s.,!?;:()\-—"'«»]/.test(before);
-
-    if (isLeftBoundary) {
-      const contextBefore = lower.substring(Math.max(0, idx - 20), idx);
-      const isNegated = negations.some(n => contextBefore.endsWith(n));
-
-      if (!isNegated) {
-                const afterIdx = idx + s.length;
-        const after = lower.substring(afterIdx);
-        const isValidEnding = endings.some(e => {
-          if (e === '') return /^[\s.,!?;:()\-—"'«»]/.test(after) || after === '';
-          
-          // Точно съвпадение: "изб" + "а" = "изба"
-          if (after === e) return true;
-          
-          // Съставна наставка: "импулс" + "ивен" = "импулсивен"
-          // Проверяваме дали after = e1 + e2, където e1, e2 ∈ endings
-          if (after.startsWith(e)) {
-            const remaining = after.substring(e.length);
-            // remaining трябва да е друга валидна наставка или край на думата
-            if (remaining === '' || /^[\s.,!?;:()\-—"'«»]/.test(remaining)) return true;
-            return endings.some(e2 => e2 !== '' && remaining === e2);
-          }
-          
-          return false;
-        });
-
-        if (isValidEnding) {
-          const contextStart = Math.max(0, idx - 30);
-          const contextEnd = Math.min(lower.length, afterIdx + 30);
-          const context = lower.substring(contextStart, contextEnd);
-          const isBlacklisted = blacklist.some(b => context.includes(b.toLowerCase()));
-
-          if (!isBlacklisted) {
-            positions.push(idx);
-          }
-        }
-      }
-    }
-
-    idx += s.length;
-    if (idx >= lower.length) break;
-  }
-
-  return { found: positions.length > 0, positions };
-}
-
-/* =========================================================
-   PARSER
-========================================================= */
 function psycheTransliterate(text) {
   const map = {
     'sht': 'щ', 'ch': 'ч', 'sh': 'ш', 'zh': 'ж',
@@ -266,139 +125,383 @@ function psycheTransliterate(text) {
     'u': 'у', 'v': 'в', 'w': 'у', 'x': 'кс', 'y': 'й',
     'z': 'з'
   };
-
-  let result = text.toLowerCase();
-  const sortedKeys = Object.keys(map).sort((a, b) => b.length - a.length);
-
-  for (const key of sortedKeys) {
-    result = result.split(key).join(map[key]);
-  }
-
-  return result;
+  const keys = Object.keys(map).sort((a, b) => b.length - a.length);
+  const lower = (text || '').toLowerCase();
+  // Превръщаме САМО латински последователности — кирилицата не се пипа
+  return lower.replace(/[a-z]+/g, seg => {
+    let r = seg;
+    for (const key of keys) r = r.split(key).join(map[key]);
+    return r;
+  });
 }
 
+function psycheNormalize(text) {
+  return psycheTransliterate(text || '').replace(/ѝ/g, 'й').replace(/ё/g, 'е');
+}
 
-function psycheFindBasicModels(text) {
-  text = psycheTransliterate(text);
-  const lower = " " + text.toLowerCase() + " ";
+function psycheTokenize(lower) {
+  const tokens = [];
+  const re = /[\u0400-\u04FF0-9]+(?:-[\u0400-\u04FF0-9]+)*/g;
+  let m;
+  while ((m = re.exec(lower)) !== null) {
+    tokens.push({ t: m[0], start: m.index, end: m.index + m[0].length });
+  }
+  return tokens;
+}
+
+/* ---------- Наставки ---------- */
+
+function psycheEndingOk(rest, root, endingSet) {
+  if (rest === '') return true;
+  const set = root.length <= 3 ? PSYCHE_SHORT_ENDINGS : endingSet;
+  if (set.has(rest)) return true;
+  // съставна наставка: e1 + e2
+  for (const e of set) {
+    if (e && rest.length > e.length && rest.startsWith(e) && set.has(rest.slice(e.length))) return true;
+  }
+  return false;
+}
+
+/* Връща колко токена покрива коренът от позиция i (0 = няма съвпадение) */
+function psycheRootMatchesAt(tokens, i, rootObj, endingSet) {
+  const parts = rootObj.parts;
+  if (i + parts.length > tokens.length) return 0;
+  for (let k = 0; k < parts.length; k++) {
+    const tok = tokens[i + k].t;
+    const p = parts[k];
+    const last = k === parts.length - 1;
+    let rest;
+    if (tok.startsWith(p)) rest = tok.slice(p.length);
+    else if (rootObj.prefixable) {
+      for (const pre of PSYCHE_VERB_PREFIXES) {
+        if (tok.startsWith(pre + p)) { rest = tok.slice(pre.length + p.length); break; }
+      }
+    }
+    if (rest === undefined) return 0;
+    if (last) {
+      if (rootObj.exact) { if (rest !== '') return 0; }
+      else if (!psycheEndingOk(rest, p, endingSet)) return 0;
+    } else if (rest.length > 4) return 0;
+  }
+  return parts.length;
+}
+
+/* ---------- Индекс на моделите (кешира се) ---------- */
+
+function psycheGetIndex() {
   const models = window.atmosPsycheBasic || [];
-  const endings = window.atmosPsycheEndings || [''];
-  const negations = window.atmosPsycheNegations || ['не ', 'без '];
+  const sig = models.length + ':' + (window.atmosPsycheEndings || []).length + ':' + (window.atmosPsycheNegations || []).length;
+  if (window.__psycheIdx && window.__psycheIdx.sig === sig) return window.__psycheIdx;
 
-  const modelEntries = new Map();
-
-  for (const model of models) {
-    const blacklist = (model.blacklist || []).map(b => b.toLowerCase());
-
-    // ИЗРАЗИ
-    if (model.phrases && model.phrases.length > 0) {
-      for (const phrase of model.phrases) {
-        if (psycheCheckPhrase(text, phrase)) {
-          if (!modelEntries.has(model.id)) {
-            modelEntries.set(model.id, {
-              model: model, hits: 0,
-              matchedPhrases: [], matchedWords: [], matchedStems: []
-            });
-          }
-          const entry = modelEntries.get(model.id);
-          entry.hits += 3;
-          entry.matchedPhrases.push(phrase);
-        }
-      }
-    }
-
-    // ЦЕЛИ ДУМИ
-    if (model.words && model.words.length > 0) {
-      for (const word of model.words) {
-        if (psycheCheckWord(text, word)) {
-          const w = word.toLowerCase();
-          const idx = lower.indexOf(w);
-          const contextStart = Math.max(0, idx - 30);
-          const contextEnd = Math.min(lower.length, idx + w.length + 30);
-          const context = lower.substring(contextStart, contextEnd);
-          const isBlacklisted = blacklist.some(b => context.includes(b));
-          if (isBlacklisted) continue;
-
-          const before = lower.substring(Math.max(0, idx - 20), idx);
-          const isNegated = negations.some(n => before.endsWith(n));
-          if (isNegated) continue;
-
-          if (!modelEntries.has(model.id)) {
-            modelEntries.set(model.id, {
-              model: model, hits: 0,
-              matchedPhrases: [], matchedWords: [], matchedStems: []
-            });
-          }
-          const entry = modelEntries.get(model.id);
-          entry.hits += 2;
-          entry.matchedWords.push(word);
-        }
-      }
-    }
-
-    // ЯДРА
-     if (model.stems && model.stems.length > 0) {
-      const homonyms = (model.homonyms || []).map(h => h.toLowerCase());
-      
-      for (const stem of model.stems) {
-        // Пропусни, ако stem е омоним
-        if (homonyms.includes(stem.toLowerCase())) continue;
-        
-        const result = psycheCheckStem(text, stem, endings, negations, blacklist);
-    if (result.found) {
-          if (!modelEntries.has(model.id)) {
-            modelEntries.set(model.id, {
-              model: model, hits: 0,
-              matchedPhrases: [], matchedWords: [], matchedStems: []
-            });
-          }
-          const entry = modelEntries.get(model.id);
-          entry.hits += result.positions.length;
-          entry.matchedStems.push(stem);
-        }
-      }
-    }
+  const endingSet = new Set(['', ...(window.atmosPsycheEndings || [])]);
+  const negSet = new Set(PSYCHE_NEGATION_WORDS);
+  for (const n of (window.atmosPsycheNegations || [])) {
+    const w = n.trim().replace(/-$/, '');
+    if (w && w !== 'ни') negSet.add(w);
   }
 
-  const found = [];
-  for (const [id, entry] of modelEntries) {
-    const rawWeight = entry.hits * entry.model.baseWeight;
-    const weight = Math.min(10, rawWeight);
-    const polarity = psycheDetectContextForModel(text, entry.model);
+  const entries = models.map(m => {
+    const roots = new Map();
+    const weak = new Set((m.weak || []).map(x => x.toLowerCase()));
+    const add = (raw, kind, fromWords) => {
+      const r = String(raw || '').toLowerCase().trim();
+      if (!r) return;
+      const ex = roots.get(r);
+      if (ex) {
+        if (PSYCHE_KIND_RANK[kind] > PSYCHE_KIND_RANK[ex.kind]) ex.kind = kind;
+        if (kind !== 'word') { ex.exact = false; ex.prefixable = ex.parts.length === 1 && ex.root.length >= 5; } // и в stems → допуска наставки
+        return;
+      }
+      const parts = r.split(/\s+/);
+      const isWeak = weak.has(r) || (parts.length === 1 && r.length <= 3 && kind !== 'phrase');
+      roots.set(r, { root: r, parts, kind, exact: kind === 'word', weak: isWeak, prefixable: parts.length === 1 && r.length >= 5 && kind !== 'word' });
+    };
+    (m.stems || []).forEach(s => add(s, 'stem'));
+    (m.words || []).forEach(w => add(w, 'word'));
+    (m.phrases || []).forEach(p => add(p, 'phrase'));
+    return {
+      model: m,
+      roots: [...roots.values()],
+      homonyms: new Set((m.homonyms || []).map(h => h.toLowerCase())),
+      blacklist: (m.blacklist || []).map(b => b.toLowerCase())
+    };
+  });
 
-    const allMatched = [
-      ...entry.matchedPhrases,
-      ...entry.matchedWords,
-      ...entry.matchedStems
-    ].slice(0, 5);
+  window.__psycheIdx = { sig, endingSet, negSet, entries };
+  return window.__psycheIdx;
+}
+
+const PSYCHE_BRIDGE = new Set([...PSYCHE_CLITICS, 'като', 'или', 'и', 'нито', 'точно', 'само', 'просто', 'толкова', 'ни']);
+
+function psycheNegatedAt(tokens, i, negSet) {
+  let j = i - 1, steps = 0;
+  while (j >= 0 && steps < 3) {
+    const t = tokens[j].t;
+    if (negSet.has(t)) return true;
+    if (!PSYCHE_BRIDGE.has(t)) return false;
+    j--; steps++;
+  }
+  return false;
+}
+
+function psycheIsNegated(tokens, i, rootObj, idx) {
+  // коренът сам съдържа отрицание ("не ме бива") — не проверяваме
+  if (rootObj && (rootObj.parts[0] === 'не' || rootObj.parts[0] === 'без' || rootObj.root.startsWith('не') || rootObj.root.startsWith('без'))) return false;
+  return psycheNegatedAt(tokens, i, idx.negSet);
+}
+
+/* =========================================================
+   КОНТЕКСТ (полярност)
+========================================================= */
+
+function psycheLexMatch(tok, lex, endingSet) {
+  for (const w of lex) {
+    if (!tok.startsWith(w)) continue;
+    const rest = tok.slice(w.length);
+    if (w.length >= 5) { if (rest.length <= 4) return true; }
+    else if (psycheEndingOk(rest, w, endingSet)) return true;
+  }
+  return false;
+}
+
+function psycheToneFlags(tokens) {
+  const idx = psycheGetIndex();
+  const pos = (window.atmosPsychePositiveWords || []).map(w => w.toLowerCase());
+  const neg = (window.atmosPsycheNegativeWords || []).map(w => w.toLowerCase());
+  return tokens.map((tk, i) => {
+    if (psycheNegatedAt(tokens, i, idx.negSet)) return 0;
+    if (psycheLexMatch(tk.t, pos, idx.endingSet)) return 1;
+    if (psycheLexMatch(tk.t, neg, idx.endingSet)) return -1;
+    return 0;
+  });
+}
+
+function psycheToneToContext(p, n) {
+  if (p > n) return 'positive';
+  if (n > p) return 'negative';
+  return 'neutral';
+}
+
+function psycheContextFromTokens(tokens, flags) {
+  let p = 0, n = 0;
+  const lastThird = tokens.length * 2 / 3;
+  flags.forEach((f, i) => {
+    const w = i >= lastThird ? 1.3 : 1; // развръзката на съня тежи малко повече
+    if (f > 0) p += w; else if (f < 0) n += w;
+  });
+  return psycheToneToContext(p, n);
+}
+
+function psycheDetectContext(text) {
+  const tokens = psycheTokenize(psycheNormalize(text));
+  return psycheContextFromTokens(tokens, psycheToneFlags(tokens));
+}
+
+function psycheModelPolarity(flags, hitIdxs, fallback, windowSize) {
+  windowSize = windowSize || 8;
+  let p = 0, n = 0;
+  const seen = new Set();
+  for (const h of hitIdxs) {
+    for (let j = Math.max(0, h - windowSize); j <= Math.min(flags.length - 1, h + windowSize); j++) {
+      if (seen.has(j)) continue;
+      seen.add(j);
+      if (flags[j] > 0) p++; else if (flags[j] < 0) n++;
+    }
+  }
+  const r = psycheToneToContext(p, n);
+  return r === 'neutral' ? fallback : r;
+}
+
+/* =========================================================
+   ПОМОЩНИ ЗА ЧЕТЕНЕ (оставени за съвместимост)
+========================================================= */
+
+function psycheCheckPhrase(text, phrase) {
+  if (!phrase) return false;
+  const tokens = psycheTokenize(psycheNormalize(text));
+  const idx = psycheGetIndex();
+  const parts = phrase.toLowerCase().split(/\s+/);
+  const ro = { root: phrase.toLowerCase(), parts, exact: false };
+  for (let i = 0; i < tokens.length; i++) if (psycheRootMatchesAt(tokens, i, ro, idx.endingSet)) return true;
+  return false;
+}
+
+function psycheCheckWord(text, word) {
+  if (!word) return false;
+  const w = word.toLowerCase();
+  return psycheTokenize(psycheNormalize(text)).some(t => t.t === w);
+}
+
+/* =========================================================
+   ПОЛ НА СЪНУВАЩИЯ (по глаголни/прилагателни форми)
+========================================================= */
+
+function psycheDetectGender(tokens) {
+  const STATE = new Set(['чувствах', 'чувствам', 'почувствах', 'бях', 'съм', 'останах', 'станах', 'оставам', 'усещах', 'усетих', 'изглеждах']);
+  const SKIP = new Set(['се', 'много', 'някак', 'толкова', 'съвсем', 'доста', 'вече', 'пак', 'така', 'малко']);
+  let f = 0, m = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    if (!STATE.has(tokens[i].t)) continue;
+    for (let k = 1; k <= 3 && i + k < tokens.length; k++) {
+      const w = tokens[i + k].t;
+      if (SKIP.has(w)) continue;
+      if (w === 'сама') f++;
+      else if (w === 'сам') m++;
+      else if (w.length >= 6 && /(на|ла|ва|ща|ча|ша|жа)$/.test(w) && !/(ата|ята|ната)$/.test(w)) f++;
+      else if (w.length >= 6 && /(ен|ан|ив|ал|ял|ел|ил|ъл)$/.test(w)) m++;
+      break;
+    }
+  }
+  return f > m ? 'female' : (m > f ? 'male' : 'unknown');
+}
+
+/* =========================================================
+   ТЪРСЕНЕ НА ОСНОВНИ МОДЕЛИ
+========================================================= */
+
+function psycheScoreToWeight(score) {
+  return Math.max(1, Math.min(10, Math.round(10 * (1 - Math.exp(-score / PSYCHE_WEIGHT_SCALE)))));
+}
+
+function psycheFindBasicModels(rawText) {
+  const lower = psycheNormalize(rawText);
+  const tokens = psycheTokenize(lower);
+  if (tokens.length === 0) return [];
+
+  const idx = psycheGetIndex();
+  const flags = psycheToneFlags(tokens);
+  const globalContext = psycheContextFromTokens(tokens, flags);
+  const gender = psycheDetectGender(tokens);
+  const found = [];
+
+  for (const entry of idx.entries) {
+    const m = entry.model;
+
+    // 1) всички кандидат-съвпадения, най-доброто за всяка начална позиция
+    const bestAt = new Map();
+    for (let i = 0; i < tokens.length; i++) {
+      const c0 = tokens[i].t[0];
+      for (const ro of entry.roots) {
+        if (ro.parts[0][0] !== c0 && !ro.prefixable) continue;
+        const len = psycheRootMatchesAt(tokens, i, ro, idx.endingSet);
+        if (!len) continue;
+        const cur = bestAt.get(i);
+        const better = !cur || len > cur.len ||
+          (len === cur.len && !ro.weak && cur.weak) ||
+          (len === cur.len && ro.weak === cur.weak && PSYCHE_KIND_RANK[ro.kind] > PSYCHE_KIND_RANK[cur.kind]) ||
+          (len === cur.len && ro.weak === cur.weak && ro.kind === cur.kind && ro.root.length > cur.root.length);
+        if (better) bestAt.set(i, { i, len, root: ro.root, kind: ro.kind, weak: ro.weak, ro });
+      }
+    }
+
+    // 2) без застъпване (фразата изяжда вътрешните съвпадения)
+    const ordered = [...bestAt.values()].sort((a, b) => a.i - b.i || b.len - a.len);
+    const hits = [];
+    let lastEnd = -1;
+    for (const h of ordered) {
+      if (h.i < lastEnd) continue;
+      hits.push(h);
+      lastEnd = h.i + h.len;
+    }
+
+    // 3) филтри: омоними, отрицание, черен списък (по реалното място)
+    const kept = [];
+    for (const h of hits) {
+      const tokText = tokens[h.i].t;
+      if (entry.homonyms.has(h.root) || entry.homonyms.has(tokText)) continue;
+      if (psycheIsNegated(tokens, h.i, h.ro, idx)) continue;
+      if (entry.blacklist.length) {
+        const s = Math.max(0, tokens[h.i].start - 30);
+        const e = Math.min(lower.length, tokens[h.i + h.len - 1].end + 30);
+        const ctx = lower.substring(s, e);
+        if (entry.blacklist.some(b => ctx.includes(b))) continue;
+      }
+      kept.push(h);
+    }
+    if (kept.length === 0) continue;
+
+    // 4) точки: всяка дума се брои веднъж; повторенията струват по-малко
+    let points = 0, strong = 0;
+    const lexKeys = [];
+    const lexOf = tok => {
+      for (const k of lexKeys) {
+        const mn = Math.min(k.length, tok.length);
+        if (mn >= 4 && (tok.startsWith(k) || k.startsWith(tok))) return k;
+      }
+      lexKeys.push(tok);
+      return tok;
+    };
+    const display = new Map();
+    const seenTok = new Map();
+    const weakTokens = new Set();
+    const strongTokens = new Set();
+    const matchedTokens = [], matchedPhrases = [], matchedWordsList = [], matchedStems = [];
+    const hitIdxs = [];
+    for (const h of kept) {
+      const shown = h.len > 1 ? tokens.slice(h.i, h.i + h.len).map(t => t.t).join(' ') : tokens[h.i].t;
+      const key = h.len > 1 ? shown : lexOf(shown);
+      if (!display.has(key)) display.set(key, shown);
+      const times = (seenTok.get(key) || 0) + 1;
+      seenTok.set(key, times);
+      let p = PSYCHE_KIND_POINTS[h.kind] * (h.weak ? PSYCHE_WEAK_FACTOR : 1);
+      if (times === 2) p *= PSYCHE_REPEAT_FACTOR; else if (times > 2) p *= 0.15; // повторенията не надуват модела
+      points += p;
+      if (!h.weak) { strong += p; strongTokens.add(key); } else weakTokens.add(key);
+      hitIdxs.push(h.i);
+      if (times === 1) {
+        matchedTokens.push(display.get(key));
+        const bucket = h.kind === 'phrase' ? matchedPhrases : h.kind === 'word' ? matchedWordsList : matchedStems;
+        if (!bucket.includes(h.root)) bucket.push(h.root);
+      }
+    }
+    const score = m.baseWeight * points;
+    if (score < PSYCHE_MIN_SCORE) continue;
+    if (strong === 0 && weakTokens.size < 4) continue; // само общи думи не стигат (поне 4 различни)
+
+    let weight = psycheScoreToWeight(score);
+    // една-единствена опорна дума не може да даде висока сигурност
+    if (strongTokens.size + weakTokens.size <= 1) weight = Math.min(weight, 4);
+    if (strong === 0) weight = Math.min(weight, 3);
+    const polarity = psycheModelPolarity(flags, hitIdxs, globalContext);
+    // анимата е за мъже, анимусът — за жени: при другия пол тежат наполовина
+    if ((gender === 'female' && m.id.startsWith('anima')) || (gender === 'male' && m.id.startsWith('animus'))) {
+      weight = Math.max(1, Math.round(weight * 0.5));
+    }
+
+    if (weight < 3) continue; // под 3/10 е шум, не се показва
 
     found.push({
-      model: entry.model,
-      id: entry.model.id,
-      name: entry.model.name,
-      group: entry.model.group,
-      category: entry.model.category,
-      imageKey: entry.model.imageKey,
-      positiveImageKey: entry.model.positiveImageKey,
-      hits: entry.hits,
-      matchedWords: allMatched,
-      matchedPhrases: entry.matchedPhrases,
-      matchedWordsList: entry.matchedWords,
-      matchedStems: entry.matchedStems,
-      weight: weight,
-      polarity: polarity,
-      description: entry.model.description || "",
-      positiveDescription: entry.model.positiveDescription || "",
-      negativeDescription: entry.model.negativeDescription || "",
-      advice: entry.model.advice || "",
-      positiveAdvice: entry.model.positiveAdvice || "",
-      negativeAdvice: entry.model.negativeAdvice || ""
+      model: m,
+      id: m.id,
+      name: m.name,
+      group: m.group,
+      category: m.category,
+      imageKey: m.imageKey,
+      positiveImageKey: m.positiveImageKey,
+      school: m.school || '',
+      role: m.role || '',
+      hits: kept.length,
+      lexemes: strongTokens.size + weakTokens.size,
+      matchedWords: matchedTokens.slice(0, 5),
+      matchedPhrases,
+      matchedWordsList,
+      matchedStems,
+      weight,
+      score: Math.round(score * 10) / 10,
+      polarity,
+      description: m.description || '',
+      positiveDescription: m.positiveDescription || '',
+      negativeDescription: m.negativeDescription || '',
+      advice: m.advice || '',
+      positiveAdvice: m.positiveAdvice || '',
+      negativeAdvice: m.negativeAdvice || ''
     });
   }
 
-  found.sort((a, b) => b.weight - a.weight);
+  found.sort((a, b) => b.weight - a.weight || b.score - a.score);
   return found;
 }
+
 
 /* =========================================================
    КОМБИНИРАНИ
@@ -415,11 +518,14 @@ function psycheActivateCombinedModels(basicModels, context) {
     const weights = [];
 
     for (const id of combo.condition) {
-      if (foundMap.has(id)) {
+      if (foundMap.has(id) && foundMap.get(id).weight >= 3) {
         matched.push(id);
         weights.push(foundMap.get(id).weight);
       }
     }
+
+    if (combo.required && !combo.required.every(r => matched.includes(r))) continue;
+    if (!matched.some(id => foundMap.get(id).weight >= 5)) continue; // поне един силен съставен модел е котва
 
     if (matched.length >= combo.minRequired) {
       const avgWeight = weights.reduce((a, b) => a + b, 0) / weights.length;
@@ -434,6 +540,8 @@ function psycheActivateCombinedModels(basicModels, context) {
         nameBg: combo.nameBg,
         group: combo.group,
         category: combo.category,
+        school: combo.school || '',
+        components: matched.map(id => foundMap.get(id)),
         weight: weight,
         matchedModels: matched,
         description: combo.description,
@@ -513,14 +621,16 @@ function psycheActivateCombinedModels(basicModels, context) {
     const hasOpposite = basicModels.some(x => x.id === oppositeId);
     if (!hasOpposite) return true;
 
-    if (context === 'positive') {
-      return m.id.endsWith('_positive') || m.id === 'father_positive' || m.id === 'persona_healthy';
-    }
-    if (context === 'negative') {
-      return !m.id.endsWith('_positive') && m.id !== 'father_positive' && m.id !== 'persona_healthy';
-    }
-    return true;
+    // поляритетът на самия модел (с резерва — глобалния контекст)
+    const pol = (m.polarity && m.polarity !== 'neutral') ? m.polarity : context;
+    const isPosVariant = m.id.endsWith('_positive') || m.id === 'father_positive' || m.id === 'persona_healthy';
+    if (pol === 'positive') return isPosVariant;
+    if (pol === 'negative') return !isPosVariant;
+    return !isPosVariant; // неутрален тон: само основният модел
   });
+
+  const _eff = m => m.weight - (m.role === 'setting' ? 1.5 : 0); // водещ = най-силен по тегло; тонът е само за картинката и второто пояснение
+  standaloneBasic.sort((a, b) => _eff(b) - _eff(a));
 
   return {
     combined: filtered,
@@ -533,39 +643,46 @@ function psycheActivateCombinedModels(basicModels, context) {
 ========================================================= */
 
 function psycheCalculateConfidence(text, basicModels, combinedModels) {
-  const totalWords = text.split(/\s+/).filter(w => w.length > 0).length;
-  if (totalWords === 0) return 0;
+  const totalWords = psycheTokenize(psycheNormalize(text)).length;
+  if (totalWords === 0 || basicModels.length === 0) return 0;
 
-  const allMatchedWords = new Set();
-  for (const m of basicModels) {
-    for (const w of (m.matchedWords || [])) {
-      allMatchedWords.add(w.toLowerCase());
-    }
-  }
-  const coverage = Math.min(1, allMatchedWords.size / Math.max(1, totalWords * 0.3));
+  // 1) покритие: колко различни думи са уловени спрямо дължината
+  const matched = new Set();
+  for (const m of basicModels) for (const w of (m.matchedWords || [])) matched.add(w);
+  const coverage = Math.min(1, matched.size / Math.max(3, totalWords * 0.12));
 
-  const totalWeight = basicModels.reduce((s, m) => s + m.weight, 0);
-  const avgWeight = basicModels.length > 0 ? totalWeight / basicModels.length : 0;
-  const strength = avgWeight / 10;
+  // 2) сила: средно тегло на най-добрите модели
+  const top = basicModels.slice(0, 4);
+  const strength = top.reduce((s, m) => s + m.weight, 0) / top.length / 10;
 
-  const dominantScore = basicModels.length > 0 ? basicModels[0].weight / 10 : 0;
+  // 3) отчетливост: води ли един модел или са равни
+  const gap = basicModels.length > 1
+    ? Math.min(1, (basicModels[0].weight - basicModels[1].weight) / 5)
+    : 0.6;
 
-  let depthBonus = 0;
-  if (combinedModels.length > 0) {
-    const topCombined = combinedModels[0];
-    depthBonus = Math.min(1, topCombined.matchedModels.length / 4);
-  }
+  // 4) дълбочина: комбиниран модел със съставни
+  let depth = 0;
+  if (combinedModels.length > 0) depth = Math.min(1, combinedModels[0].matchedModels.length / 4);
 
-  const confidence = Math.min(100, Math.round(
-    coverage * 40 + strength * 25 + dominantScore * 20 + depthBonus * 15
-  ));
+  // 5) кратък текст = по-малко основание
+  const lengthFactor = 0.55 + 0.45 * Math.min(1, totalWords / 60);
 
-  return confidence;
+  const raw = coverage * 35 + strength * 25 + gap * 15 + depth * 15 + Math.min(1, basicModels.length / 4) * 10;
+  return Math.max(5, Math.min(80, Math.round(raw * lengthFactor * 0.85)));
 }
 
 /* =========================================================
    ИЗБОР НА СЛОЕВЕ
 ========================================================= */
+
+function psycheToneBonus(m, context) {
+  // пропорционално на теглото: слаб шум не изпреварва силен модел само заради тона
+  const cat = m.category;
+  const w = m.weight || 0;
+  if (context === 'negative') return cat === 'shadow' ? 0.3 * w : (cat === 'light' ? -0.3 * w - 1.5 : 0);
+  if (context === 'positive') return cat === 'light' ? 0.1 * w : (cat === 'shadow' ? -0.1 * w : 0);
+  return 0;
+}
 
 function psycheSelectLayers(combined, standaloneBasic, questionText, context) {
   const rules = window.atmosPsycheImageRules || {};
@@ -574,25 +691,66 @@ function psycheSelectLayers(combined, standaloneBasic, questionText, context) {
   const blendRules = window.atmosPsycheBlendRules || {};
   const tintRules = window.atmosPsycheTintRules || {};
 
+  // Картинката следва тона на съня: при тежък сън светлите модели не водят, и обратно
+  const toneBonus = (m) => psycheToneBonus(m, context);
   const allModels = [
     ...combined.map(c => ({ ...c, isCombined: true })),
     ...standaloneBasic.map(b => ({ ...b, isCombined: false }))
-  ];
+  ].map((m, i) => ({ m, i, adj: m.weight + toneBonus(m) }))
+    .sort((a, b) => b.adj - a.adj || a.i - b.i)
+    .map(x => x.m);
 
   const totalWeight = allModels.reduce((s, m) => s + m.weight, 0);
   if (totalWeight === 0) return { type: 'none', layers: [] };
 
   const top = allModels[0];
-  const topRatio = top.weight / totalWeight;
+  const topRatio = totalWeight ? top.weight / totalWeight : 1;
 
-  let selectedModels = [];
-  if (topRatio >= 0.8) {
-    selectedModels = [top];
-  } else if (topRatio >= 0.5) {
-    selectedModels = allModels.slice(0, 2);
-  } else {
-    selectedModels = allModels.slice(0, 4);
+  // Брой слоеве = брой значими модела (до 3). Един силен модел = една ясна картинка;
+  // 2–3 значими модела = наслагване, като втората картинка се вижда според теглото си.
+  // Картинките идват от самите модели, а не от общата картинка на групата им:
+  // комбиниран модел се разгръща на съставните си (така няма „положителна" картинка за цяла група)
+  const candidates = [];
+  const seenId = new Set();
+  for (const m of allModels) {
+    const parts = (m.isCombined && Array.isArray(m.components) && m.components.length)
+      ? m.components.filter(Boolean).map(c => ({ ...c, isCombined: false }))
+      : [m];
+    for (const c of parts) {
+      if (seenId.has(c.id)) continue;
+      seenId.add(c.id);
+      candidates.push(c);
+    }
   }
+  // при отрицателен сън светлите образи не участват в наслагването
+  let usable = candidates;
+  if (context === 'negative') {
+    usable = candidates; // светлите образи не отпадат, но се подреждат след тежките (виж psycheToneBonus)
+  }
+  usable = usable.map((m, i) => ({ m, i, adj: m.weight + psycheToneBonus(m, context) }))
+    .sort((a, b) => b.adj - a.adj || (b.m.score || 0) - (a.m.score || 0) || a.i - b.i).map(x => x.m);
+  const lead = usable[0] || top;
+  const significant = usable.filter(m => m.weight >= Math.max(3, lead.weight * 0.4));
+
+  // картинката на модела (с тона на съня), за да не се наслагва една и съща два пъти
+  const imgKeyOf = (m) => {
+    let k = m.imageKey || 'base_1';
+    const pol = (m.polarity && m.polarity !== 'neutral') ? m.polarity : context;
+    if (pol === 'positive' && context !== 'negative' && m.positiveImageKey) k = m.positiveImageKey;
+    return k;
+  };
+
+  // до 3 слоя с различни картинки: 1 силен модел = 1 ясна картинка; 2–3 модела = наслагване
+  let selectedModels = [];
+  const seenImg = new Set();
+  for (const m of (significant.length ? significant : [lead])) {
+    const k = imgKeyOf(m);
+    if (seenImg.has(k)) continue;
+    seenImg.add(k);
+    selectedModels.push(m);
+    if (selectedModels.length === 3) break;
+  }
+  if (selectedModels.length === 0) selectedModels = [top];
 
   // Сексуален слой
   const sexualModels = allModels.filter(m => sexualIds.includes(m.id));
@@ -612,17 +770,18 @@ function psycheSelectLayers(combined, standaloneBasic, questionText, context) {
   else if (sexualWeight >= 3) sexualType = 'sexual_overlay';
 
   // Слоеве
-  const layers = selectedModels.map((m, i) => {
+  const rawLayers = selectedModels.map((m, i) => {
     let imgKey = m.imageKey || 'base_1';
 
-    if (context === 'positive' && m.positiveImageKey) {
+    const modelPol = (m.polarity && m.polarity !== 'neutral') ? m.polarity : context;
+    if (modelPol === 'positive' && context !== 'negative' && m.positiveImageKey) {
       imgKey = m.positiveImageKey;
     }
 
     const imageUrl = images[imgKey] || images['base_1'];
     const blend = i === 0 ? 'source-over' : (blendRules[m.group] || 'screen');
-    const opacities = [1.0, 0.45, 0.30, 0.20];
-    const opacity = opacities[i] || 0.15;
+    const rel = selectedModels[0].weight ? m.weight / selectedModels[0].weight : 0;
+    const opacity = i === 0 ? 1.0 : Math.min(0.7, 0.3 + 0.4 * rel) * (i === 1 ? 1 : 0.7);
 
     return {
       imageUrl: imageUrl,
@@ -633,6 +792,18 @@ function psycheSelectLayers(combined, standaloneBasic, questionText, context) {
       weight: m.weight,
       isCombined: m.isCombined
     };
+  });
+
+  // една и съща картинка не се наслагва върху себе си
+  const layers = [];
+  for (const l of rawLayers) {
+    if (layers.some(x => x.imageUrl === l.imageUrl)) continue;
+    layers.push(l);
+  }
+  layers.forEach((l, idx) => {
+    if (idx === 0) { l.opacity = 1.0; return; }
+    const rel = layers[0].weight ? l.weight / layers[0].weight : 0;
+    l.opacity = Math.min(0.7, 0.3 + 0.4 * rel) * (idx === 1 ? 1 : 0.7);
   });
 
   const topGroup = top ? top.group : 'jung_archetypes';
@@ -677,6 +848,78 @@ function psycheSelectLayers(combined, standaloneBasic, questionText, context) {
 }
 
 /* =========================================================
+   ОБОБЩЕНИЕ И СЪВЕТ
+========================================================= */
+
+function psycheModelText(m, context) {
+  let pol = (m.polarity && m.polarity !== 'neutral') ? m.polarity : context;
+  if (context === 'negative' && pol === 'positive') pol = 'neutral';
+  if (pol === 'positive' && m.positiveDescription) {
+    return { summary: m.positiveDescription, advice: m.positiveAdvice || m.advice || '' };
+  }
+  if (pol === 'negative' && m.negativeDescription) {
+    return { summary: m.negativeDescription, advice: m.negativeAdvice || m.advice || '' };
+  }
+  return { summary: m.description || '', advice: m.advice || '' };
+}
+
+function psycheFirstSentence(s) {
+  const m = (s || '').match(/^[^.!?]*[.!?]/);
+  return m ? m[0].trim() : (s || '');
+}
+
+function psycheComboMark(c) {
+  return c.category === 'shadow' ? '⚠' : (c.category === 'light' ? '✦' : '◈');
+}
+
+function psycheModelNames(ids) {
+  const all = window.atmosPsycheBasic || [];
+  return (ids || []).map(id => { const m = all.find(x => x.id === id); return m ? m.name : id; });
+}
+
+function psycheSummaryRank(m, context) {
+  // тон + роля: емоционалното ядро тежи повече от декора (път, къща, вода)
+  return m.weight + psycheToneBonus(m, context) - (m.role === 'setting' ? 1.5 : 0);
+}
+
+function psychePickSummary(combined, standaloneBasic, context) {
+  let summaryText = '';
+  let adviceText = '';
+
+  if (combined.length > 0) {
+    summaryText = combined[0].description || '';
+    adviceText = combined[0].advice || '';
+    const lead = standaloneBasic
+      .filter(m => m.weight >= 7 && m.weight >= combined[0].weight * 0.75)
+      .sort((a, b) => psycheSummaryRank(b, context) - psycheSummaryRank(a, context))[0];
+    if (lead) {
+      const s = psycheModelText(lead, context);
+      if (s.summary) summaryText += `\n\n🔸 ${lead.name}: ${psycheFirstSentence(s.summary)}`;
+    }
+  } else if (standaloneBasic.length > 0) {
+    const top = standaloneBasic[0];
+    const t = psycheModelText(top, context);
+    summaryText = t.summary;
+    adviceText = t.advice;
+    // тънка опора в текста (1–2 думи): честно предупреждение, не уверено твърдение
+    if (top.weight <= 3 || ((top.lexemes || 0) <= 2 && top.weight <= 6)) {
+      summaryText = 'Опората в текста е слаба — възможен прочит: ' + summaryText;
+    }
+
+    // втори слой от друга група, ако е достатъчно силен
+    const second = standaloneBasic
+      .filter(m => m.id !== top.id && (m.group !== top.group || m.weight >= top.weight * 0.8) && m.weight >= Math.max(4, top.weight * 0.5))
+      .sort((a, b) => psycheSummaryRank(b, context) - psycheSummaryRank(a, context))[0];
+    if (second) {
+      const s = psycheModelText(second, context);
+      if (s.summary) summaryText += `\n\n🔸 ${second.name}: ${psycheFirstSentence(s.summary)}`;
+      if (s.advice && s.advice !== adviceText) adviceText += `\n${s.advice}`;
+    }
+  }
+  return { summaryText, adviceText };
+}
+
+/* =========================================================
    АНАЛИЗ
 ========================================================= */
 
@@ -696,47 +939,29 @@ function psycheGenerateAnalysis(question, basicModels, combined, standaloneBasic
 
   if (combined.length > 0) {
     out += `━━━ ОСНОВЕН ПРОФИЛ ━━━\n`;
-    for (const m of combined.slice(0, 3)) {
-      out += `⚠ ${m.name} (${m.weight}/10)\n`;
-      out += `   Съставни: ${m.matchedModels.join(", ")}\n`;
+    for (const m of combined.slice(0, 2)) {
+      out += `${psycheComboMark(m)} ${m.name} (${m.weight}/10)${m.school ? ` · ${m.school}` : ''}\n`;
+      out += `   Съставни: ${psycheModelNames(m.matchedModels).join(", ")}\n`;
     }
     out += `\n`;
   }
 
   if (standaloneBasic.length > 0) {
     out += `━━━ ПОДДЪРЖАЩИ МОДЕЛИ ━━━\n`;
-    const topBasic = standaloneBasic.slice(0, 6);
+    const topBasic = (() => { const strong = standaloneBasic.filter(x => x.weight >= 4); return (strong.length >= 2 ? strong : standaloneBasic.slice(0, 2)).slice(0, 4); })();
     for (const m of topBasic) {
       const filled = Math.min(5, Math.max(0, Math.round(m.weight / 2)));
       const bar = "█".repeat(filled) + "░".repeat(5 - filled);
       const words = (m.matchedWords || []).slice(0, 2).join(", ");
-      out += `${bar} ${m.name} (${m.weight}/10)${words ? ` — „${words}"` : ''}\n`;
+      out += `${bar} ${m.name} (${m.weight}/10)${m.school ? ` · ${m.school}` : ''}${words ? ` — „${words}"` : ''}\n`;
     }
     out += `\n`;
   }
 
   out += `━━━ ОБОБЩЕНИЕ ━━━\n`;
-  let summaryText = "";
-  let adviceText = "";
-
-  if (combined.length > 0) {
-    summaryText = combined[0].description || "";
-    adviceText = combined[0].advice || "";
-  } else if (standaloneBasic.length > 0) {
-    const m = standaloneBasic[0];
-    const polarity = m.polarity || context;
-
-    if (polarity === 'positive' && m.positiveDescription) {
-      summaryText = m.positiveDescription;
-      adviceText = m.positiveAdvice || m.advice;
-    } else if (polarity === 'negative' && m.negativeDescription) {
-      summaryText = m.negativeDescription;
-      adviceText = m.negativeAdvice || m.advice;
-    } else {
-      summaryText = m.description || "";
-      adviceText = m.advice || "";
-    }
-  }
+  const picked = psychePickSummary(combined, standaloneBasic, context);
+  const summaryText = picked.summaryText;
+  const adviceText = picked.adviceText;
 
   out += `${summaryText}\n\n`;
 
@@ -776,7 +1001,7 @@ function psycheMessage(cmd) {
 }
 
 function psycheShowHelp() {
-  return `ATMOS PSYCHE v4.0 — Психологически анализ
+  return `ATMOS PSYCHE v5.0 — Психологически анализ
 
 Базиран на: Фройд, Юнг, Адлер
 
@@ -788,7 +1013,7 @@ function psycheShowHelp() {
   /psyche Сънувах, че влизам в стаята и пронизвам
           гардероба с огромен меч.
 
-Системата разпознава 120+ психологически модела.`;
+Системата разпознава 150+ психологически модела.`;
 }
 
 /* =========================================================
@@ -801,51 +1026,35 @@ async function psycheAnalyze(text) {
   }
   if (text.length > 3000) text = text.substring(0, 3000);
 
-  text = psycheTransliterate(text);
-  const context = psycheDetectContext(text);
+  const original = text.trim();                 // за показване (с оригинални букви)
+  text = psycheNormalize(original);             // за анализ
+  const basicTokens = psycheTokenize(text);
+  const context = psycheContextFromTokens(basicTokens, psycheToneFlags(basicTokens));
   const basicModels = psycheFindBasicModels(text);
   if (basicModels.length === 0) {
-    return `Не открих познати психологически модели.
+    return `Не открих достатъчно ясни психологически модели.
 
-Опитай с по-конкретен разказ — символи, образи, чувства.`;
+Опитай с по-конкретен разказ — символи, образи, чувства, действия.`;
   }
 
   const result = psycheActivateCombinedModels(basicModels, context);
   const combined = result.combined;
   const standaloneBasic = result.standaloneBasic;
 
-  const layerSelection = psycheSelectLayers(combined, standaloneBasic, text, context);
-  const analysis = psycheGenerateAnalysis(text, basicModels, combined, standaloneBasic, layerSelection, context);
+  const layerSelection = psycheSelectLayers(combined, standaloneBasic, original, context);
+  const analysis = psycheGenerateAnalysis(original, basicModels, combined, standaloneBasic, layerSelection, context);
 
   const dateStr = psycheGetDateStr();
-  const id = psycheGenerateId(text);
+  const id = psycheGenerateId(original);
 
-  // Вземи summaryText и adviceText за картинката
-  let summaryText = "";
-  let adviceText = "";
-
-  if (combined.length > 0) {
-    summaryText = combined[0].description || "";
-    adviceText = combined[0].advice || "";
-  } else if (standaloneBasic.length > 0) {
-    const m = standaloneBasic[0];
-    const polarity = m.polarity || context;
-    if (polarity === 'positive' && m.positiveDescription) {
-      summaryText = m.positiveDescription;
-      adviceText = m.positiveAdvice || m.advice;
-    } else if (polarity === 'negative' && m.negativeDescription) {
-      summaryText = m.negativeDescription;
-      adviceText = m.negativeAdvice || m.advice;
-    } else {
-      summaryText = m.description || "";
-      adviceText = m.advice || "";
-    }
-  }
+  const pickedSummary = psychePickSummary(combined, standaloneBasic, context);
+  const summaryText = pickedSummary.summaryText;
+  const adviceText = pickedSummary.adviceText;
 
   // ВАЖНО: Записваме САМО примитивни стойности в lastData
   const lastData = {
     type: 'psyche',
-    question: text,
+    question: original,
     id: id,
     date: dateStr,
     context: context,
@@ -1103,7 +1312,7 @@ async function psycheRenderCard(data) {
   if (data.combined && data.combined.length > 0) {
     for (const c of data.combined) {
       displayModels.push({
-        name: '⚠ ' + c.name,
+        name: psycheComboMark(c) + ' ' + c.name,
         weight: c.weight,
         category: c.category
       });
