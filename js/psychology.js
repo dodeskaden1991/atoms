@@ -264,14 +264,20 @@ function psycheLexMatch(tok, lex, endingSet) {
   return false;
 }
 
+const PSYCHE_AFFECT_ROOTS = ['спокой', 'щастлив', 'радост', 'радвам', 'красив', 'уют', 'облекч', 'доволен', 'нежн', 'топл', 'любов', 'обич', 'бистр', 'тишин',
+  'страх', 'ужас', 'уплаш', 'изплаш', 'тревож', 'тревог', 'притесн', 'паник', 'отчая', 'тъжн', 'тъга', 'гняв', 'мраз', 'срам', 'вина', 'виновен', 'безсил', 'самот', 'гаден', 'гадн', 'страшн', 'потиснат', 'съмнява', 'съмнение', 'подозр', 'ревн', 'изневяр', 'предател', 'недоверие'];
+
 function psycheToneFlags(tokens) {
   const idx = psycheGetIndex();
   const pos = (window.atmosPsychePositiveWords || []).map(w => w.toLowerCase());
   const neg = (window.atmosPsycheNegativeWords || []).map(w => w.toLowerCase());
   return tokens.map((tk, i) => {
     if (psycheNegatedAt(tokens, i, idx.negSet)) return 0;
-    if (psycheLexMatch(tk.t, pos, idx.endingSet)) return 1;
-    if (psycheLexMatch(tk.t, neg, idx.endingSet)) return -1;
+    // „тъмно синьо", „светло сиви" — цвят, не настроение
+    if (/^(тъмн|светл|мрачн)/.test(tk.t) && tokens[i + 1] && /^(син|сив|зелен|червен|кафяв|лилав|жълт|розов|оранжев|бордо|индиго|бял|черн)/.test(tokens[i + 1].t)) return 0;
+    const aff = PSYCHE_AFFECT_ROOTS.some(r => tk.t.startsWith(r)) ? 2 : 1; // чувствата тежат повече от събитията
+    if (psycheLexMatch(tk.t, pos, idx.endingSet)) return aff;
+    if (psycheLexMatch(tk.t, neg, idx.endingSet)) return -aff;
     return 0;
   });
 }
@@ -287,7 +293,7 @@ function psycheContextFromTokens(tokens, flags) {
   const lastThird = tokens.length * 2 / 3;
   flags.forEach((f, i) => {
     const w = i >= lastThird ? 1.3 : 1; // развръзката на съня тежи малко повече
-    if (f > 0) p += w; else if (f < 0) n += w;
+    if (f > 0) p += w * f; else if (f < 0) n += w * (-f);
   });
   return psycheToneToContext(p, n);
 }
@@ -456,11 +462,11 @@ function psycheFindBasicModels(rawText) {
     }
     const score = m.baseWeight * points;
     if (score < PSYCHE_MIN_SCORE) continue;
-    if (strong === 0 && weakTokens.size < 4) continue; // само общи думи не стигат (поне 4 различни)
+    if (strong === 0 && weakTokens.size < (m.role === 'setting' ? 4 : 5)) continue; // само общи думи не стигат
 
     let weight = psycheScoreToWeight(score);
     // една-единствена опорна дума не може да даде висока сигурност
-    if (strongTokens.size + weakTokens.size <= 1) weight = Math.min(weight, 4);
+    if (strongTokens.size + weakTokens.size <= 1 || (strongTokens.size <= 1 && matchedPhrases.length === 0)) weight = Math.min(weight, 4); // една силна дума без фраза не дава висока сигурност
     if (strong === 0) weight = Math.min(weight, 3);
     const polarity = psycheModelPolarity(flags, hitIdxs, globalContext);
     // анимата е за мъже, анимусът — за жени: при другия пол тежат наполовина
@@ -524,6 +530,7 @@ function psycheActivateCombinedModels(basicModels, context) {
       }
     }
 
+    if (context === 'negative' && combo.category === 'light') continue; // светъл комбиниран модел няма място в тежък сън
     if (combo.required && !combo.required.every(r => matched.includes(r))) continue;
     if (!matched.some(id => foundMap.get(id).weight >= 5)) continue; // поне един силен съставен модел е котва
 
@@ -630,7 +637,7 @@ function psycheActivateCombinedModels(basicModels, context) {
   });
 
   const _eff = m => m.weight - (m.role === 'setting' ? 1.5 : 0); // водещ = най-силен по тегло; тонът е само за картинката и второто пояснение
-  standaloneBasic.sort((a, b) => _eff(b) - _eff(a));
+  standaloneBasic.sort((a, b) => _eff(b) - _eff(a) || (b.score || 0) - (a.score || 0));
 
   return {
     combined: filtered,
@@ -757,7 +764,9 @@ function psycheSelectLayers(combined, standaloneBasic, questionText, context) {
   let dominantSexual = null;
   let maxSW = 0;
   for (const m of sexualModels) {
-    if (m.imageKey && images[m.imageKey] && m.weight > maxSW) {
+    // сексуален подтекст само при реална опора: сила >=5 или поне 2 думи при >=4
+    const sexEvidence = m.weight >= 5 || ((m.lexemes || 0) >= 2 && m.weight >= 4);
+    if (sexEvidence && m.imageKey && images[m.imageKey] && m.weight > maxSW) {
       maxSW = m.weight;
       dominantSexual = m;
     }
