@@ -279,6 +279,12 @@
 Запиши поздрав по всяко време — той влиза в опашката и звучи в ефир с глас между <b>9:00 и 23:00 ч.</b>
 </div>
 
+<div class="formRow" id="greetSourceRow">
+<button class="btn sm" id="greetSrcLib" type="button" style="border-color:var(--text-accent); color:var(--text-accent);">🎵 От колекцията</button>
+<button class="btn sm" id="greetSrcYt" type="button">📺 От YouTube</button>
+</div>
+<div id="greetYtHint" style="display:none; font-size:11px; color:var(--text-secondary);">YouTube клипът се пуска в ефир до 5 минути, след поздрава.</div>
+
 <div class="formRow">
 <input type="text" id="greetSearchInput" class="fieldInput" placeholder="1. Напиши име на песен или група...">
 <button class="btn sm" id="btnGreetCheck">🔍 Провери</button>
@@ -472,6 +478,18 @@
 	}
 
 	let ytResults = [];
+	let greetSource = "library";      // "library" | "youtube"
+	let greetYtResults = [];
+	function fmtDur(v) {
+		const n = Number(v);
+		if (!isFinite(n) || n <= 0) return "";
+		const m = Math.floor(n / 60), s = Math.round(n % 60);
+		return `${m}:${String(s).padStart(2, "0")}`;
+	}
+	function ytSearchQuery(h) {
+		// заглавие на клип без (Official Video), [HD] и т.н. - за търсене в Spotify
+		return String(h.title || h.display || "").replace(/[\(\[][^\)\]]*[\)\]]/g, " ").replace(/\s+/g, " ").trim();
+	}
 	let lastMeta = null;
 	let currentTrackId = "";
 	let shownCoverKey = "";
@@ -647,6 +665,20 @@
 						document.getElementById("ytSearchResRow").style.display = "none";
 						djFeedback.textContent = "❌ Няма намерени резултати в YouTube.";
 					}
+				} else if (data.search_res.target === "youtube_greeting") {
+					if (data.search_res.busy) {
+						greetFeedback.textContent = "⏳ Търсенето в момента е заето, опитай отново след секунда.";
+					} else if (resArr.length > 0) {
+						greetYtResults = resArr.filter(r => r && typeof r.url === "string" && /^https:\/\//.test(r.url));
+						greetSongSelect.innerHTML = greetYtResults.map((r, i) =>
+							`<option value="${i}">${esc(r.title)}${fmtDur(r.duration) ? " · " + fmtDur(r.duration) : ""}</option>`
+						).join("");
+						greetSelectRow.style.display = "flex";
+						greetFeedback.textContent = `✅ Намерени ${greetYtResults.length} клипа в YouTube. Избери и попълни името си!`;
+					} else {
+						greetSelectRow.style.display = "none";
+						greetFeedback.textContent = "❌ Няма намерени клипове в YouTube.";
+					}
 				} else if (data.search_res.target === "dj") {
 					if (resArr.length > 0) {
 						populateSelectWithTracks(djSearchSelect, resArr);
@@ -679,7 +711,7 @@
 				greetingsList.innerHTML = validGreetings.map((g, idx) => `
 					<div class="miniItem">
 						<div>
-							<div class="mainTxt"><b>#${idx + 1} ${esc(g.sender)}</b> → ${esc(g.track_name)}</div>
+							<div class="mainTxt"><b>#${idx + 1} ${esc(g.sender)}</b> → ${g.source === "youtube" ? "📺 " : ""}${esc(g.track_name)}</div>
 							${g.message ? `<div class="subTxt">"${esc(g.message)}"</div>` : ""}
 						</div>
 						<div class="timeBadge">${esc(g.time || "")}</div>
@@ -709,7 +741,9 @@
 			if (Array.isArray(data.history) && data.history.length > 0 && historyKey !== lastHistoryKey) {
 				lastHistoryKey = historyKey;
 				historyList.innerHTML = data.history.map((h, i) => {
-					const q = encodeURIComponent((h.artist && h.title) ? `${h.artist} ${h.title}` : (h.display || ""));
+					const isYt = /^https:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\//.test(h.yt || "");
+					const q = encodeURIComponent(isYt ? ytSearchQuery(h)
+						: ((h.artist && h.title) ? `${h.artist} ${h.title}` : (h.display || "")));
 					const thumb = /^https:\/\//i.test(h.cover || "")
 						? `<img class="hCover" src="${esc(h.cover)}" alt="" loading="lazy">`
 						: (h.thumb && h.id)
@@ -724,7 +758,9 @@
 							<div class="mainTxt">${i + 1}. ${esc(h.display)}</div>
 							<div class="hLinks">
 								<a href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener noreferrer">Spotify</a>
-								<a href="https://music.youtube.com/search?q=${q}" target="_blank" rel="noopener noreferrer">YouTube Music</a>
+								${isYt
+									? `<a href="${esc(h.yt)}" target="_blank" rel="noopener noreferrer">▶ YouTube</a>`
+									: `<a href="https://music.youtube.com/search?q=${q}" target="_blank" rel="noopener noreferrer">YouTube Music</a>`}
 							</div>
 						</div>
 						<div class="timeBadge">${esc(h.time || "")}</div>
@@ -916,14 +952,30 @@
 		sendDjCommand("youtube_play", obj.url);
 	});
 
+	function setGreetSource(src) {
+		greetSource = src;
+		const lib = document.getElementById("greetSrcLib"), yt = document.getElementById("greetSrcYt");
+		const on = "var(--text-accent)";
+		lib.style.borderColor = src === "library" ? on : ""; lib.style.color = src === "library" ? on : "";
+		yt.style.borderColor  = src === "youtube" ? on : "";  yt.style.color  = src === "youtube" ? on : "";
+		document.getElementById("greetYtHint").style.display = src === "youtube" ? "block" : "none";
+		document.getElementById("greetSearchInput").placeholder = src === "youtube"
+			? "1. Напиши изпълнител и песен (търси в YouTube)..." : "1. Напиши име на песен или група...";
+		greetSelectRow.style.display = "none";
+		greetSongSelect.innerHTML = "";
+		greetFeedback.textContent = "";
+	}
+	document.getElementById("greetSrcLib").addEventListener("click", () => setGreetSource("library"));
+	document.getElementById("greetSrcYt").addEventListener("click", () => setGreetSource("youtube"));
+
 	document.getElementById("btnGreetCheck").addEventListener("click", () => {
 		const q = document.getElementById("greetSearchInput").value.trim();
 		if (!q) {
 			greetFeedback.textContent = "⚠️ Въведи дума за търсене на песен.";
 			return;
 		}
-		greetFeedback.textContent = "⏳ Проверявам наличните песни...";
-		requestSearch(q, "public");
+		greetFeedback.textContent = greetSource === "youtube" ? "⏳ Търся в YouTube..." : "⏳ Проверявам наличните песни...";
+		requestSearch(q, greetSource === "youtube" ? "youtube_greeting" : "public");
 	});
 
 	document.getElementById("btnGreetSave").addEventListener("click", async () => {
@@ -937,23 +989,24 @@
 			return;
 		}
 		const message = document.getElementById("greetMsgInput").value.trim();
-		const songObj = JSON.parse(greetSongSelect.value);
 		const now = new Date();
+		let payload;
+		if (greetSource === "youtube") {
+			const yt = greetYtResults[Number(greetSongSelect.value)];
+			if (!yt) { greetFeedback.textContent = "⚠️ Първо потърси и избери клип от списъка!"; return; }
+			payload = { sender, message, source: "youtube", url: yt.url, track_name: yt.title,
+				date: getTodayStr(), time: now.toTimeString().slice(0, 5), ts: Date.now() };
+		} else {
+			const songObj = JSON.parse(greetSongSelect.value);
+			payload = { sender, message, track_name: songObj.name, pl_id: songObj.pl_id, track: songObj.track,
+				date: getTodayStr(), time: now.toTimeString().slice(0, 5), ts: Date.now() };
+		}
 
 		greetFeedback.textContent = "⏳ Записване на поздрава...";
 		await fetch(FIREBASE_DB + "/atmos_radio/greetings.json", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				sender,
-				message,
-				track_name: songObj.name,
-				pl_id: songObj.pl_id,
-				track: songObj.track,
-				date: getTodayStr(),
-				time: now.toTimeString().slice(0, 5),
-				ts: Date.now()
-			})
+			body: JSON.stringify(payload)
 		});
 
 		document.getElementById("greetMsgInput").value = "";
