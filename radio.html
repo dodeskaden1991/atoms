@@ -471,6 +471,7 @@
 		if (src && img.isConnected) img.src = src; else fail();
 	}
 
+	let ytResults = [];
 	let lastMeta = null;
 	let currentTrackId = "";
 	let shownCoverKey = "";
@@ -636,12 +637,10 @@
 				if (data.search_res.target === "youtube") {
 					if (resArr.length > 0) {
 						const select = document.getElementById("ytSearchSelect");
-						select.innerHTML = resArr.map(r => {
-							const val = JSON.stringify({ url: r.url, title: r.title });
-							const safeVal = val.replace(/'/g, "&apos;");
-							const safeTitle = esc(r.title);
-							return `<option value='${safeVal}'>${safeTitle}</option>`;
-						}).join("");
+						ytResults = resArr.filter(r => r && typeof r.url === "string" && /^https:\/\//.test(r.url));
+						select.innerHTML = ytResults.map((r, i) =>
+							`<option value="${i}">${esc(r.title)}</option>`
+						).join("");
 						document.getElementById("ytSearchResRow").style.display = "flex";
 						djFeedback.textContent = `✅ Намерени ${resArr.length} резултата в YouTube.`;
 					} else {
@@ -912,8 +911,8 @@
 
 	document.getElementById("btnYtPlaySelected").addEventListener("click", () => {
 		const sel = document.getElementById("ytSearchSelect");
-		if (!sel.value) return;
-		const obj = JSON.parse(sel.value);
+		const obj = ytResults[Number(sel.value)];
+		if (!obj) return;
 		sendDjCommand("youtube_play", obj.url);
 	});
 
