@@ -715,7 +715,7 @@ function generateStoryMessage(cmd) {
 
   ctx.fillStyle = activeStyle.accentColor;
   ctx.font = `bold 28px ${activeStyle.fontFamily}`;
-  ctx.fillText("atoms.free.bg", canvas.width / 2, boxY + boxH - 60);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, boxY + boxH - 60);
 
   ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
   ctx.font = "20px monospace";

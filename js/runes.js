@@ -515,7 +515,7 @@ async function renderRunesReadingCard(reading) {
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("atoms.free.bg", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
@@ -768,7 +768,7 @@ async function renderRunicWheelCard(reading) {
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("atoms.free.bg", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
 
   /* ЕКСПОРТ */
   let imageBase64;
@@ -997,7 +997,7 @@ async function generateRuneCard() {
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("atoms.free.bg", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }

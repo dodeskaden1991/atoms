@@ -9,8 +9,9 @@
   <meta name="author" content="Deyan">
   <meta property="og:title" content="Atmos — дигитална свободна зона">
   <meta property="og:description" content="Свободен терминален чат. Без акаунти. Без следене. Без алгоритми.">
-  <meta property="og:image" content="https://atoms.free.je/atmos-preview.jpg">
-  <meta property="og:url" content="https://atoms.free.je/">
+  <meta property="og:image" content="https://dodeskaden1991.github.io/atoms/atmos-preview.jpg">
+  <meta property="og:url" content="https://dodeskaden1991.github.io/atoms/">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/png" href="ico.png">
 
@@ -133,10 +134,14 @@
 
   <!-- ФУТЪР -->
   <footer id="appFooter">
-    <div>© 2027 Atmos — Свободен чат. Без акаунти. Без следене.</div>
+    <div>© 2026 Atmos — Свободен чат. Без акаунти. Без следене.</div>
     <div id="installRow" style="margin-top:4px; display:none;">
-      <small>📲 Приложение: <a href="https://dodeskaden1991.github.io/atoms/" id="installBtn">Инсталирай Atmos на телефона</a></small>
+      <small>📲 Приложение: <a href="#" id="installBtn">Инсталирай Atmos на телефона</a></small>
       <div id="installHelp" style="display:none; margin:6px auto 0; max-width:420px; font-size:12px; line-height:1.5; opacity:.85;"></div>
+    </div>
+    <!-- Старото APK работи с адреса на стария хостинг. Махни този ред, когато старият адрес спре. -->
+    <div style="margin-top:4px;">
+      <small>Свали Android APK: <a href="https://drive.google.com/file/d/1ERq00DlCwpx7iXKUOyng6DBbzfhR_Qzi/view?usp=drive_link" target="_blank">ТУК</a> (актуализирано приложение - 6.06.26)</small>
     </div>
   </footer>
 
@@ -354,8 +359,8 @@
       let target = e.target.closest('a');
       if (target && target.href) {
         let href = target.href;
-        const sameSite = (target.origin === location.origin) || href.indexOf('atoms.free.je') !== -1 ||
-                         href.indexOf('atoms.free.bg') !== -1 || href.indexOf('localhost') !== -1 || href.indexOf('atmos') !== -1;
+        const sameSite = (target.origin === location.origin) || href.indexOf('dodeskaden1991.github.io/atoms/') !== -1 ||
+                         href.indexOf('dodeskaden1991.github.io/atoms/') !== -1 || href.indexOf('localhost') !== -1 || href.indexOf('atmos') !== -1;
         if (!sameSite) {
           e.preventDefault();
           openLink(href);

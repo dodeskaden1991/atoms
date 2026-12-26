@@ -761,7 +761,7 @@ async function sigilRenderPersonalCard(data) {
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("atoms.free.bg", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
 
   /* ЕКСПОРТ */
   try {
@@ -920,7 +920,7 @@ async function sigilRenderGoetiaCard(d) {
 
   ctx.fillStyle = G.border;
   ctx.font = `bold 22px ${G.fontHead}`;
-  ctx.fillText("atoms.free.bg", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
 
   /* ЕКСПОРТ */
   try {

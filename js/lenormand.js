@@ -1016,7 +1016,7 @@ async function lenormandRenderSingleCard(card) {
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("atoms.free.bg", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
 
   try {
     return canvas.toDataURL("image/png");
@@ -1205,7 +1205,7 @@ async function lenormandRenderReadCard(data) {
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("atoms.free.bg", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
 
   try {
     return canvas.toDataURL("image/png");
@@ -1428,7 +1428,7 @@ async function lenormandRenderGrandCard(data) {
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("atoms.free.bg", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
 
   try {
     return canvas.toDataURL("image/png");

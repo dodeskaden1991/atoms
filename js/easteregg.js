@@ -608,7 +608,7 @@ function fortuneMessage(cmd) {
     ctx.stroke();
     ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
     ctx.font = "18px monospace";
-    ctx.fillText(`▶ NODE: ATOMS.FREE.BG // LOCATION: ${dynamicLocation}`, 75, canvas.height - 85);
+    ctx.fillText(`▶ NODE: dodeskaden1991.github.io/atoms/ // LOCATION: ${dynamicLocation}`, 75, canvas.height - 85);
     ctx.fillText("SECURITY: ENCRYPTED_STATUS_OK", 75, canvas.height - 60);
     ctx.fillStyle = "rgba(0, 255, 51, 0.15)";
     ctx.fillRect(canvas.width - 230, canvas.height - 88, 150, 20);
