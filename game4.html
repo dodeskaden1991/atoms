@@ -94,6 +94,9 @@ canvas{display:block;width:100%;height:100%;background:#0a0a12;touch-action:none
 .jk{width:44px;height:44px}
 }
 </style>
+<link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d1117">
 </head>
 <body>
 
@@ -1551,5 +1554,6 @@ selectClass('assassin', '⚡');
 function loop() { update(); render(); requestAnimationFrame(loop); }
 loop();
 </script>
+<script src="js/pwa.js"></script>
 </body>
 </html>

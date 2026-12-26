@@ -3,7 +3,7 @@
   "appName": "Atmos",
   "webDir": "",
   "server": {
-    "url": "https://atoms.free.bg",
+    "url": "https://atoms.free.je",
     "cleartext": true
   },
   "android": {

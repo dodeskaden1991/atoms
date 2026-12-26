@@ -152,6 +152,9 @@
     #game-turn-info { font-size: 11px; font-weight: 700; color: #475569; }
     .creator-warning { font-size: 11px; color: #f59e0b; text-align: center; margin-top: 4px; }
   </style>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d1117">
 </head>
 <body>
 
@@ -1194,5 +1197,6 @@ setInterval(cleanupStaleRooms, 5 * 60 * 1000);
 console.log('🎯 Бесеница Pro заредена успешно!');
 console.log('👤 Играч ID:', STATE.myPlayerId);
 </script>
+<script src="js/pwa.js"></script>
 </body>
 </html>

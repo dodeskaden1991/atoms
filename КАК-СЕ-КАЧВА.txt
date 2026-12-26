@@ -1,0 +1,16 @@
+ПАКЕТ ЗА PWA - какво къде се качва (в главната папка на сайта, там където е index.html и ico.png)
+
+  index.html          -> ЗАМЕНЯ стария index.html
+  manifest.json       -> нов
+  sw.js               -> нов (трябва да е в главната папка, не в подпапка!)
+  offline.html        -> нов
+  js/pwa.js           -> нов (в папката js/)
+  make-icons.sh       -> пусни го ЛОКАЛНО (не се качва): bash make-icons.sh
+  icons/              -> създава се от make-icons.sh; качи цялата папка
+
+За другите страници (radio.html, game1.html ...) добави в <head>:
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d1117">
+и преди </body>:
+  <script src="js/pwa.js"></script>

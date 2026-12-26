@@ -12,8 +12,8 @@
 
   <meta property="og:title" content="Atmos — дигитална свободна зона">
   <meta property="og:description" content="Свободен терминален чат. Без акаунти. Без следене. Без алгоритми.">
-  <meta property="og:image" content="https://atoms.free.bg/atmos-preview.jpg">
-  <meta property="og:url" content="https://atoms.free.bg/">
+  <meta property="og:image" content="https://atoms.free.je/atmos-preview.jpg">
+  <meta property="og:url" content="https://atoms.free.je/">
   <meta property="og:type" content="website">
 
   <link rel="icon" type="image/png" href="ico.png">
@@ -22,6 +22,9 @@
 
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/effect.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d1117">
 </head>
 
 <body class="dark">
@@ -63,7 +66,7 @@
   <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
 
   <!-- Зареждаме външните JS файлове ПЪРВО -->
-  <script src="js/chat.js"></script>
+  <script src="js/atoms.js"></script>
   <script src="js/main.js"></script>
   <script src="js/fortunes_data.js"></script>
   <script src="js/tarot.js"></script>   <!-- НОВО -->
@@ -180,7 +183,7 @@
         let target = e.target.closest('a');
         if (target && target.href) {
           let href = target.href;
-          if (href.indexOf('atoms.free.bg') === -1 && 
+          if (href.indexOf('atoms.free.je') === -1 && 
               href.indexOf('localhost') === -1 &&
               href.indexOf('atmos') === -1) {
             e.preventDefault();
@@ -190,6 +193,6 @@
       });
     })();
   </script>
-
+<script src="js/pwa.js"></script>
 </body>
 </html>

@@ -6,6 +6,9 @@
   <title>🔮 Atmos Oracle</title>
   <link rel="icon" type="image/png" href="ico.png">
   <link rel="stylesheet" href="css/oracle.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#0d1117">
 </head>
 <body class="dark">
   <audio id="audioPlayer"></audio>
@@ -52,7 +55,7 @@
 
   <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
-  <script src="js/chat.js"></script>
+  <script src="js/atoms.js"></script>
   <script src="js/main.js"></script>
   <script src="js/fortunes_data.js"></script>
   <script src="js/tarot_data.js"></script>
@@ -92,7 +95,7 @@
       var target = e.target.closest('a');
       if (target && target.href) {
         var href = target.href;
-        if (href.indexOf('atoms.free.bg') === -1 && href.indexOf('localhost') === -1 && href.indexOf('atmos') === -1) {
+        if (href.indexOf('atoms.free.je') === -1 && href.indexOf('localhost') === -1 && href.indexOf('atmos') === -1) {
           e.preventDefault();
           openLink(href);
         }
@@ -100,6 +103,6 @@
     });
   })();
   </script>
-
+<script src="js/pwa.js"></script>
 </body>
 </html>
