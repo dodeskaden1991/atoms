@@ -649,7 +649,7 @@ async function mantraShare() {
   }
   /* UI */
   const isModernUI = window.__isModernUI === true;
-  const downloadHref = "https://tinyurl.com/bmnrux6t";
+  const downloadHref = "https://tinyurl.com/3m6mkef4";
   const output = document.getElementById("terminalOutput") || document.body;
 
   if (isModernUI) {

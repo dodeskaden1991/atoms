@@ -323,9 +323,9 @@ async function oracleExecute() {
     dl.onclick = function(e) {
       e.preventDefault();
       if (typeof window.openAtmosLink === 'function') {
-        window.openAtmosLink('https://tinyurl.com/bmnrux6t');
+        window.openAtmosLink('https://tinyurl.com/3m6mkef4');
       } else {
-        window.open('https://tinyurl.com/bmnrux6t', '_blank');
+        window.open('https://tinyurl.com/3m6mkef4', '_blank');
       }
     };
   } else {

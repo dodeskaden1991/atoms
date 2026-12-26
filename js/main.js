@@ -744,7 +744,7 @@ function generateStoryMessage(cmd) {
     }
 
     const isModernUI = window.__isModernUI === true;
-    const downloadTargetUrl = "https://tinyurl.com/bmnrux6t";
+    const downloadTargetUrl = "https://tinyurl.com/3m6mkef4";
 
     if (isModernUI) {
       setTimeout(() => {

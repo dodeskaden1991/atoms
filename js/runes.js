@@ -821,7 +821,7 @@ function runesOutputImage(imageBase64, reading) {
   }
   
   const isModernUI = window.__isModernUI === true;
-  const downloadHref = "https://tinyurl.com/bmnrux6t";
+  const downloadHref = "https://tinyurl.com/3m6mkef4";
   const output = document.getElementById("terminalOutput") || document.body;
 
   if (isModernUI) {
@@ -1041,7 +1041,7 @@ async function generateRuneCard() {
 
 
   const isModernUI = window.__isModernUI === true;
-  const downloadHref = "https://tinyurl.com/bmnrux6t";
+  const downloadHref = "https://tinyurl.com/3m6mkef4";
   const output = document.getElementById("terminalOutput") || document.body;
   const posLabel = rune.noReversed ? "ПРАВА (не се обръща)" : (rune.isReversed ? "ОБЪРНАТА" : "ПРАВА");
 

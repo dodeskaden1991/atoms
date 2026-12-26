@@ -650,7 +650,7 @@ function fortuneMessage(cmd) {
     // Проверка дали сме в модерен UI (поп-ъп терминал)
    // Проверка дали сме в модерен UI (поп-ъп терминал)
     const isModernUI = window.__isModernUI === true;
-    const downloadHref = "https://tinyurl.com/bmnrux6t"; // Изнасяме го отгоре или го дефинираме за UI-а
+    const downloadHref = "https://tinyurl.com/3m6mkef4"; // Изнасяме го отгоре или го дефинираме за UI-а
 
     if (isModernUI) {
       // Модерен UI – добавяме бутона за сваляне + бутона за Download раздела
