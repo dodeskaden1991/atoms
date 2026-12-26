@@ -133,17 +133,20 @@
   </div>
 
   <!-- ФУТЪР -->
-  <footer id="appFooter">
-    <div>© 2026 Atmos — Свободен чат. Без акаунти. Без следене.</div>
+ <footer id="appFooter">
+    <div>© <span id="currentYear"></span> Atmos — Свободен чат. Без акаунти. Без следене.</div>
     <div id="installRow" style="margin-top:4px; display:none;">
       <small>📲 Приложение: <a href="#" id="installBtn">Инсталирай Atmos на телефона</a></small>
       <div id="installHelp" style="display:none; margin:6px auto 0; max-width:420px; font-size:12px; line-height:1.5; opacity:.85;"></div>
     </div>
-    <!-- Старото APK работи с адреса на стария хостинг. Махни този ред, когато старият адрес спре. -->
     <div style="margin-top:4px;">
-      <small>Свали Android APK: <a href="https://drive.google.com/file/d/1ERq00DlCwpx7iXKUOyng6DBbzfhR_Qzi/view?usp=drive_link" target="_blank">ТУК</a> (актуализирано приложение - 6.06.26)</small>
+      <small>Свали Android APK: <a href="http://dodeskaden1991.github.io/atoms/Atmos.apk" target="_blank">Atmos.apk</a> (актуализирано приложение - 6.06.26)</small>
     </div>
-  </footer>
+</footer>
+
+<script>
+  document.getElementById('currentYear').textContent = new Date().getFullYear();
+</script>
 
   <!-- ТЕРМИНАЛ ПОП-ЪП -->
   <div id="terminalPopup" style="display:none;">
