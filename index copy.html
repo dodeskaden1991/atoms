@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="title" content="Atmos — дигитална свободна зона">
+  <meta name="description" content="Atmos — терминален чат без акаунти, без следене и без алгоритми. Място, където думите тежат повече от шума.">
+  <meta name="keywords" content="Atmos, terminal chat, minimal, privacy, freedom, text, digital zone">
+  <meta name="author" content="Deyan">
+  <meta property="og:title" content="Atmos — дигитална свободна зона">
+  <meta property="og:description" content="Свободен терминален чат. Без акаунти. Без следене. Без алгоритми.">
+  <meta property="og:image" content="https://atoms.free.bg/atmos-preview.jpg">
+  <meta property="og:url" content="https://atoms.free.bg/">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="ico.png">
+  <title>Atmos — дигитална свободна зона</title>
+  <link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+  <audio id="audioPlayer"></audio>
+  <audio id="notifySound" src="notify.mp3" preload="auto"></audio>
+
+  <!-- ЛОАДИНГ -->
+  <div id="loadingOverlay">
+    <div style="background:var(--bg-secondary); color:var(--text-primary); padding:30px 40px; border-radius:12px; text-align:center; border:1px solid var(--border-color); max-width:90%;">
+      <h2 style="margin:0 0 12px; color:var(--text-accent);">⏳ Зареждане...</h2>
+      <div style="margin:0; color:var(--text-secondary);">Atmos се синхронизира с базата данни.</div>
+      <div style="margin-top:20px; width:100%; height:4px; background:var(--bg-primary); border-radius:2px; overflow:hidden;">
+        <div style="width:100%; height:100%; background:var(--text-accent);"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ХЕДЪР -->
+  <header id="appHeader">
+    <div class="header-left">
+      <h1>Atmos <span class="motto">— дигитална свободна зона. Тук думите тежат повече от алгоритмите.</span></h1>
+    </div>
+  </header>
+
+  <!-- РАДИО СТАТУС ЛЕНТА -->
+<div id="radioStatusBar">
+  <span id="radioStatusDot" class="offline"></span>
+  <span id="radioStatusText" class="offline">OFFLINE</span>
+  <button id="radioPlayPauseBtn" disabled title="Пусни/Спри радиото">▶</button>
+  <span id="radioNowPlaying" title="">—</span>
+  <button id="radioFullBtn" title="Отвори радиото">📻</button>
+</div>
+<audio id="radioBarPlayer" preload="none"></audio>
+
+  <!-- ГЛАВНО МЕНЮ -->
+  <nav id="mainNav">
+    <div class="nav-left">
+      <div id="userArea">
+        <div id="userNick">Anonymous</div>
+        <button id="userNickEdit" title="Смени никнейм">✏️</button>
+      </div>
+    </div>
+    <div class="nav-right">
+      <button id="toggleSidebarBtn" title="Покажи/скрий страничната лента">☰ Меню</button>
+      <div id="clockDisplay">00:00:00</div>
+    </div>
+  </nav>
+
+  <!-- ОСНОВНА ОБЛАСТ -->
+  <div id="appLayout">
+    <!-- СТРАНИЧЕН БАР -->
+    <aside id="sidebar">
+      <section id="roomsSection">
+        <div class="sectionHeader">
+          <div>📡 Стаи</div>
+          <button class="addBtn" id="addRoomBtn" title="Добави стая">+</button>
+        </div>
+        <ul id="roomList"></ul>
+      </section>
+      <section id="contactsSection">
+        <div class="sectionHeader">
+          <div>👤 Контакти</div>
+          <button class="addBtn" id="addContactBtn" title="Добави контакт">+</button>
+        </div>
+        <ul id="contactList"></ul>
+      </section>
+      <section id="functions">
+        <div class="sectionHeader">
+          <div>⚙️ Функции</div>
+        </div>
+        <ul id="functionsList">
+          <li><button id="terminalToggleBtn" title="Отвори терминал">⌨️ Терминал</button></li>
+          <li><button id="switchViewBtn" title="Към класическия интерфейс">🔄 Класически</button></li>
+          <li><button id="themeToggle" title="Превключи тема">🌓 Тема</button></li>
+          <li><button id="openRadioPageBtn" title="Отвори радиото">📻 Радио</button></li>
+          <li><button id="openOraclePageBtn" title="Отвори оракула">🔮 Оракул</button></li>
+        </ul>
+      </section>
+      <!-- СЕКЦИЯ ИГРИ – вече само един бутон за отваряне на pop-up -->
+      <section id="gamesSection">
+        <div class="sectionHeader">
+          <div>🎮 Игри</div>
+        </div>
+        <ul id="gamesList">
+          <li>
+            <button id="openGamesPopupBtn" title="Отвори списък с игри">
+              🎮 Отвори игри
+            </button>
+          </li>
+        </ul>
+      </section>
+    </aside>
+
+    <!-- ЧАТ ОБЛАСТ -->
+    <main id="chatArea">
+      <div id="chatHeader">
+        <div id="currentChatLabel">#main</div>
+        <div id="chatStatus"></div>
+        <div id="cryptoIndicator" style="display:none; margin-left:auto; color:#ff4444; font-weight:bold;">🔐 CRYPTO</div>
+      </div>
+      <div id="messages"></div>
+      <div id="inputArea">
+        <input id="messageInput" type="text" placeholder="Съобщение...">
+        <button id="sendBtn">Изпрати</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ФУТЪР -->
+  <footer id="appFooter">
+    <div>© 2026 Atmos — Свободен чат. Без акаунти. Без следене.</div>
+    <div style="margin-top:4px;">
+      <small>Свали Android APK: <a href="https://drive.google.com/file/d/1ERq00DlCwpx7iXKUOyng6DBbzfhR_Qzi/view?usp=drive_link" target="_blank">ТУК</a> (актуализирано приложение - 6.06.26)</small>
+    </div>
+  </footer>
+
+  <!-- ТЕРМИНАЛ ПОП-ЪП -->
+  <div id="terminalPopup" style="display:none;">
+    <div class="popup-overlay" id="terminalOverlay">
+      <div class="popup-box">
+        <div class="popup-header">
+          <div>⌨️ Atmos Terminal</div>
+          <button id="terminalCloseBtn">✕</button>
+        </div>
+        <div id="terminalOutput">Atmos Terminal v3.14<br>Type /help for commands.</div>
+        <div id="terminalLine">
+          <div id="terminalPrompt"></div>
+          <input id="terminalInput" type="text" autocomplete="off">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ПОП-ЪП ЗА ИГРИ (списък) -->
+  <div id="gamesPopup" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:99998; align-items:center; justify-content:center; background:rgba(0,0,0,0.65); backdrop-filter:blur(3px);">
+    <div style="background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:12px; width:90%; max-width:500px; max-height:80vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,0.6);">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:var(--bg-primary); border-bottom:1px solid var(--border-color); flex-shrink:0;">
+        <span style="font-weight:bold; color:var(--text-accent); font-size:18px;">🎮 Списък с игри</span>
+        <button id="gamesPopupCloseBtn" style="background:none; border:none; color:var(--text-secondary); font-size:22px; cursor:pointer; line-height:1;">✕</button>
+      </div>
+      <div style="padding:16px; overflow-y:auto; flex:1;">
+        <ul style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px;">
+          <li><button onclick="window.location.href='game1.html'" style="width:100%; text-align:left; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font); font-size:15px; cursor:pointer; transition:0.2s;">🤼 Sumo Bumpers Arena</button></li>
+          <li><button onclick="window.location.href='game2.html'" style="width:100%; text-align:left; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font); font-size:15px; cursor:pointer; transition:0.2s;">⚔️ Dynamic Tank Arena</button></li>
+          <li><button onclick="window.location.href='game3.html'" style="width:100%; text-align:left; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font); font-size:15px; cursor:pointer; transition:0.2s;">🔤 Мултиплейър Бесеница</button></li>
+          <li><button onclick="window.location.href='game4.html'" style="width:100%; text-align:left; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font); font-size:15px; cursor:pointer; transition:0.2s;">🌆 Survivor Arena</button></li>
+          <li><button onclick="window.location.href='game5.html'" style="width:100%; text-align:left; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font); font-size:15px; cursor:pointer; transition:0.2s;">🎲 Не се сърди човече</button></li>
+          <li><button onclick="window.location.href='game6.html'" style="width:100%; text-align:left; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font); font-size:15px; cursor:pointer; transition:0.2s;">🔬 Симулатор на оптична мрежа</button></li>
+          <li><button onclick="window.location.href='game7.html'" style="width:100%; text-align:left; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font); font-size:15px; cursor:pointer; transition:0.2s;">🐍 Змия</button></li>
+          <li><button onclick="window.location.href='game8.html'" style="width:100%; text-align:left; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font); font-size:15px; cursor:pointer; transition:0.2s;">🍻 Пий & Играй</button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЕН ПРОЗОРЕЦ ЗА ВЪВЕЖДАНЕ -->
+  <div id="customModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:99999; align-items:center; justify-content:center; backdrop-filter:blur(3px);">
+    <div style="background:var(--bg-secondary); border-radius:12px; padding:24px 28px; max-width:400px; width:90%; border:1px solid var(--border-color); box-shadow:0 8px 30px rgba(0,0,0,0.5);">
+      <h3 id="modalTitle" style="margin-top:0; color:var(--text-accent);">Въведете</h3>
+      <input id="modalInput" type="text" style="width:100%; padding:8px 12px; border-radius:6px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary); font-family:var(--font); font-size:14px; margin-bottom:16px;">
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button id="modalCancel" style="padding:8px 16px; border-radius:6px; border:1px solid var(--border-color); background:transparent; color:var(--text-secondary); cursor:pointer; font-family:var(--font);">Отказ</button>
+        <button id="modalConfirm" style="padding:8px 16px; border-radius:6px; border:none; background:var(--text-accent); color:var(--bg-primary); cursor:pointer; font-family:var(--font); font-weight:bold;">Потвърди</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/fortunes_data.js"></script>
+  <script src="js/tarot.js"></script>   <!-- НОВО -->
+  <script src="js/tarot_data.js"></script> 
+  <script src="js/runes.js"></script>   <!-- НОВО -->
+  <script src="js/runes_data.js"></script>
+  <script src="js/ogham.js"></script> 
+  <script src="js/ogham_data.js"></script>        <!-- НОВО -->
+  <script src="js/numerology.js"></script>
+  <script src="js/numerology_data.js"></script>
+  <script src="js/chakras_data.js"></script>
+  <script src="js/chakras.js"></script>
+  <script src="js/mantras_data.js"></script>
+  <script src="js/mantras.js"></script>
+  <script src="js/goetia_data.js"></script>
+  <script src="js/sigils.js"></script>
+  <script src="js/lenormand_data.js"></script>
+  <script src="js/lenormand.js"></script>
+  <script src="js/psychology_data.js"></script>
+  <script src="js/psychology.js"></script>
+  <script src="js/terminal.js"></script>
+  <script src="js/easteregg.js"></script>
+  <script src="js/ui-modern.js"></script>
+
+  <style>
+    /* Стилове за лоадинга и другите елементи – запазени */
+    #loadingOverlay { display:flex; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.75); z-index:99998; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+    #terminalPopup { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 99997; }
+    .popup-overlay { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: rgba(0,0,0,0.65); backdrop-filter: blur(3px); padding: 12px; box-sizing: border-box; }
+    .popup-box { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; width: 100%; max-width: 700px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,0.6); box-sizing: border-box; }
+    .popup-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: var(--bg-primary); border-bottom: 1px solid var(--border-color); font-weight: bold; color: var(--text-accent); flex-shrink: 0; width: 100%; box-sizing: border-box; }
+    .popup-header button { background: none; border: none; color: var(--text-secondary); font-size: 22px; cursor: pointer; line-height: 1; padding: 0 6px; }
+    .popup-header button:hover { color: #ff4444; }
+    .popup-box #terminalOutput { flex: 1; padding: 12px 16px; overflow-y: auto; font-size: 14px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; background: var(--bg-primary); color: var(--text-primary); min-height: 150px; max-height: 50vh; width: 100%; box-sizing: border-box; }
+    .popup-box #terminalLine { display: flex; align-items: center; padding: 8px 16px; background: var(--bg-secondary); border-top: 1px solid var(--border-color); flex-shrink: 0; width: 100%; box-sizing: border-box; }
+    .popup-box #terminalPrompt { color: var(--text-accent); font-weight: bold; margin-right: 8px; white-space: nowrap; flex-shrink: 0; }
+    .popup-box #terminalInput { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--text-primary); font-family: var(--font); font-size: 14px; caret-color: var(--text-accent); }
+    #customModal input { background:var(--bg-primary); color:var(--text-primary); border:1px solid var(--border-color); border-radius:6px; padding:10px 12px; width:100%; font-family:var(--font); font-size:14px; outline:none; }
+    #customModal input:focus { border-color:var(--text-accent); box-shadow:0 0 8px var(--shadow-color); }
+    #customModal button { font-family:var(--font); font-size:14px; padding:8px 18px; border-radius:6px; cursor:pointer; transition:0.2s; }
+    #customModal #modalCancel { background:transparent; border:1px solid var(--border-color); color:var(--text-secondary); }
+    #customModal #modalCancel:hover { background:var(--hover-bg); }
+    #customModal #modalConfirm { background:var(--text-accent); border:none; color:var(--bg-primary); font-weight:bold; }
+    #customModal #modalConfirm:hover { opacity:0.85; }
+
+    /* Стилове за списъка с игри в pop-up */
+    #gamesPopup button:hover {
+      background: var(--hover-bg);
+      border-color: var(--text-accent);
+    }
+    #gamesPopup ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    #gamesPopup li {
+      margin-bottom: 6px;
+    }
+    #gamesPopup li:last-child {
+      margin-bottom: 0;
+    }
+    /* Бутон в страничната лента за отваряне на игри */
+    #gamesList button {
+      width: 100%;
+      text-align: left;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font);
+      font-size: 14px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    #gamesList button:hover {
+      background: var(--hover-bg);
+      border-color: var(--text-accent);
+    }
+    /* ====== РАДИО СТАТУС ЛЕНТА ====== */
+#radioStatusBar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 30px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+  font-family: var(--font);
+  color: var(--text-secondary);
+  box-sizing: border-box;
+}
+#radioStatusDot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #555; flex-shrink: 0;
+  transition: background 0.3s, box-shadow 0.3s;
+}
+#radioStatusDot.online {
+  background: #00ff88;
+  box-shadow: 0 0 6px #00ff88;
+}
+#radioStatusDot.offline { background: #ff4444; }
+#radioStatusText {
+  font-weight: bold; letter-spacing: 0.5px;
+  flex-shrink: 0; min-width: 58px;
+}
+#radioStatusText.online { color: #00ff88; }
+#radioStatusText.offline { color: #ff4444; }
+#radioPlayPauseBtn, #radioFullBtn {
+  background: none;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 0 8px;
+  height: 22px; line-height: 20px;
+  border-radius: 4px; cursor: pointer;
+  font-family: var(--font); font-size: 11px;
+  flex-shrink: 0; transition: 0.2s;
+}
+#radioPlayPauseBtn:hover:not(:disabled),
+#radioFullBtn:hover {
+  background: var(--hover-bg);
+  border-color: var(--text-accent);
+  color: var(--text-accent);
+}
+#radioPlayPauseBtn:disabled {
+  opacity: 0.35; cursor: not-allowed;
+}
+#radioNowPlaying {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-style: italic; font-size: 12px;
+  color: var(--text-secondary);
+}
+@media (max-width: 600px) {
+  #radioStatusBar { padding: 0 10px; gap: 6px; height: 28px; font-size: 11px; }
+  #radioStatusText { min-width: 50px; font-size: 10px; }
+  #radioNowPlaying { font-size: 11px; }
+  #radioPlayPauseBtn, #radioFullBtn { font-size: 10px; padding: 0 6px; }
+}
+  </style>
+
+  <script>
+  (function() {
+    // Функция за отваряне на линк в нов прозорец (за външни линкове)
+    async function openLink(url) {
+      if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+        try {
+          if (window.Capacitor && window.Capacitor.nativeCallback) {
+            window.Capacitor.nativeCallback('Browser', 'open', { url: url });
+          } else { window.open(url, '_system'); }
+        } catch(e) { window.open(url, '_blank'); }
+      } else { window.open(url, '_blank'); }
+    }
+    
+    document.addEventListener('click', function(e) {
+      let target = e.target.closest('a');
+      if (target && target.href) {
+        let href = target.href;
+        if (href.indexOf('atoms.free.bg') === -1 && href.indexOf('localhost') === -1 && href.indexOf('atmos') === -1) {
+          e.preventDefault();
+          openLink(href);
+        }
+      }
+    });
+
+    // ---------- ЛОГИКА ЗА ПОП-ЪП НА ИГРИ ----------
+    document.addEventListener('DOMContentLoaded', function() {
+      const openBtn = document.getElementById('openGamesPopupBtn');
+      const popup = document.getElementById('gamesPopup');
+      const closeBtn = document.getElementById('gamesPopupCloseBtn');
+
+      if (openBtn && popup) {
+        // Отваряне
+        openBtn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          popup.style.display = 'flex';
+          document.body.style.overflow = 'hidden';
+        });
+
+        // Затваряне
+        function closePopup() {
+          popup.style.display = 'none';
+          document.body.style.overflow = '';
+        }
+
+        if (closeBtn) closeBtn.addEventListener('click', closePopup);
+
+        // Затваряне при клик върху фона (overlay)
+        popup.addEventListener('click', function(e) {
+          if (e.target === this) closePopup();
+        });
+
+        // Затваряне с ESC
+        document.addEventListener('keydown', function(e) {
+          if (e.key === 'Escape' && popup.style.display === 'flex') {
+            closePopup();
+          }
+        });
+      }
+    });
+  })();
+  </script>
+  <script>
+  document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('openOraclePageBtn')?.addEventListener('click', function() {
+      window.location.href = 'oracle.html';
+    });
+  });
+</script>
+<script>
+(function() {
+  /* ==================================================
+     1) FALLBACK ЗА RADIO_GREETING POPUP
+     ================================================== */
+
+  function showGreetingPopup(payload) {
+    if (!payload) return;
+    // Ако вече има видим popup – не дублирай
+    if (document.querySelector('.atmos-radio-greeting-box')) return;
+    // Debounce за двойно задействане
+    const now = Date.now();
+    if (window.__lastGreetingShownAt && now - window.__lastGreetingShownAt < 500) return;
+    window.__lastGreetingShownAt = now;
+
+    const box = document.createElement("div");
+    box.className = 'atmos-radio-greeting-box';
+    box.style.cssText = `
+      position: fixed; top: 20px; right: 20px; z-index: 999999;
+      background: #0d1117; border: 1px solid #00ff88; border-radius: 10px;
+      padding: 16px 20px; max-width: 340px; color: #e6edf3;
+      box-shadow: 0 0 25px rgba(0, 255, 136, 0.35);
+      font-family: monospace;
+    `;
+    box.innerHTML = `
+      <div style="color:#00ff88; font-weight:bold; font-size:13px; margin-bottom:6px;">
+        📻 ПОЗДРАВ В ЕФИРА НА ATMOS RADIO
+      </div>
+      <div style="font-size:14px; margin-bottom:4px;">
+        <b>От:</b> ${payload.sender || "Слушател"}
+      </div>
+      <div style="font-size:13px; color:#00ff88; margin-bottom:6px;">
+        🎵 ${payload.track || ""}
+      </div>
+      ${payload.message ? `<div style="font-size:13px; font-style:italic; color:#8b949e;">"${payload.message}"</div>` : ""}
+    `;
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 12000);
+  }
+
+  // Опаковаме triggerEffect, за да гарантираме case radio_greeting
+  try {
+    const origTrigger = window.triggerEffect;
+    window.triggerEffect = function(name, payload) {
+      if (name === 'radio_greeting') {
+        showGreetingPopup(payload);
+        return;
+      }
+      if (typeof origTrigger === 'function') {
+        return origTrigger.call(this, name, payload);
+      }
+    };
+  } catch(e) { console.warn('[radio-greeting patch]', e); }
+
+  // Независим listener – работи дори ако ui-modern.js е счупил основния
+  try {
+    const dbRef = (typeof db !== 'undefined') ? db :
+                  (typeof firebase !== 'undefined' ? firebase.database() : null);
+    if (dbRef) {
+      dbRef.ref('atmos_effects').limitToLast(5).on('child_added', function(snap) {
+        const eff = snap.val();
+        if (eff && eff.name === 'radio_greeting') {
+          showGreetingPopup(eff.payload);
+        }
+      });
+    }
+  } catch(e) { console.warn('[radio-greeting listener]', e); }
+
+  /* ==================================================
+     2) РАДИО СТАТУС ЛЕНТА
+     ================================================== */
+
+  function initRadioBar() {
+    const dot        = document.getElementById('radioStatusDot');
+    const statusText = document.getElementById('radioStatusText');
+    const playBtn    = document.getElementById('radioPlayPauseBtn');
+    const nowPlaying = document.getElementById('radioNowPlaying');
+    const fullBtn    = document.getElementById('radioFullBtn');
+    const audio      = document.getElementById('radioBarPlayer');
+    if (!dot || !statusText || !playBtn || !audio) return;
+
+    let radioUrl = null;
+    let isPlaying = false;
+    let isOnline = false;
+    let wantPlay = false;        // слушателят е натиснал Play и очаква музика
+    let reconnectAttempts = 0;
+
+    function setOnline(online) {
+      const wasOnline = isOnline;
+      isOnline = online;
+      dot.classList.toggle('online', online);
+      dot.classList.toggle('offline', !online);
+      statusText.classList.toggle('online', online);
+      statusText.classList.toggle('offline', !online);
+      statusText.textContent = online ? 'ONLINE' : 'OFFLINE';
+      playBtn.disabled = !online;
+      if (!online && isPlaying) {
+        wantPlay = true;     // пазим намерението - ще пуснем сами при връщане онлайн
+        try { audio.pause(); } catch(e) {}
+        isPlaying = false;
+        audio.removeAttribute('src');
+        audio.load();
+        playBtn.textContent = '▶';
+      }
+      if (online && !wasOnline && wantPlay) { reconnectAttempts = 0; startStream(); }
+    }
+
+    function startStream() {
+      if (!radioUrl) return;
+      // Icecast mount-ът е /audio.mp3
+      const streamUrl = radioUrl.replace(/\/+$/, '') + '/audio.mp3';
+      audio.src = streamUrl;
+      audio.play().then(function() {
+        isPlaying = true;
+        reconnectAttempts = 0;
+        playBtn.textContent = '⏸';
+      }).catch(function(err) {
+        console.error('[radio play]', err);
+        isPlaying = false;
+        playBtn.textContent = '▶';
+        scheduleReconnect(4000);
+      });
+    }
+
+    function scheduleReconnect(delay) {
+      if (!wantPlay || reconnectAttempts >= 6) return;
+      reconnectAttempts++;
+      setTimeout(function() { if (wantPlay && isOnline && !isPlaying) startStream(); }, delay);
+    }
+
+    function setNowPlaying(text) {
+      const val = text || '—';
+      nowPlaying.textContent = val;
+      nowPlaying.title = val;
+    }
+
+    playBtn.addEventListener('click', function() {
+      if (!isOnline || !radioUrl) return;
+      if (isPlaying) {
+        wantPlay = false;    // слушателят сам спира
+        try { audio.pause(); } catch(e) {}
+        isPlaying = false;
+        playBtn.textContent = '▶';
+      } else {
+        wantPlay = true;
+        reconnectAttempts = 0;
+        startStream();
+      }
+    });
+
+    fullBtn.addEventListener('click', function() {
+      window.location.href = 'radio.html';
+    });
+
+    audio.addEventListener('play',  () => { isPlaying = true;  playBtn.textContent = '⏸'; });
+    audio.addEventListener('pause', () => { isPlaying = false; playBtn.textContent = '▶'; });
+    audio.addEventListener('error', () => {
+      isPlaying = false; playBtn.textContent = '▶';
+      if (audio.getAttribute('src')) scheduleReconnect(2000);
+    });
+
+       // Firebase: статус + now playing
+        let lastHeartbeat = 0;
+    let badSince = 0;
+
+    function refreshOnline() {
+      const alive = !!radioUrl && lastHeartbeat > 0 && (Date.now() - lastHeartbeat < 60000);
+      if (alive) {
+        badSince = 0;
+        setOnline(true);
+      } else {
+        // Офлайн само ако е лошо непрекъснато поне 8 сек (не по брой събития)
+        if (!badSince) badSince = Date.now();
+        if (Date.now() - badSince >= 8000) setOnline(false);
+      }
+    }
+
+    try {
+      const dbRef = (typeof db !== 'undefined') ? db :
+                    (typeof firebase !== 'undefined' ? firebase.database() : null);
+      if (dbRef) {
+        dbRef.ref('atmos_radio/url').on('value', function(snap) {
+          const v = snap.val();
+          radioUrl = (typeof v === 'string' && v.length > 0) ? v : null;
+          refreshOnline();
+        });
+        dbRef.ref('atmos_radio/heartbeat').on('value', function(snap) {
+          lastHeartbeat = Number(snap.val()) || 0;
+          refreshOnline();
+        });
+        dbRef.ref('atmos_radio/now_playing').on('value', function(snap) {
+          setNowPlaying(snap.val());
+        });
+      }
+    } catch(e) { console.warn('[radio bar]', e); }
+
+    // Периодична проверка — ако сърцетбийът спре, минаваме офлайн
+    setInterval(refreshOnline, 5000);
+
+    setOnline(false);
+    setNowPlaying('—');
+  }
+
+  /* ==================================================
+     3) БУТОН "РАДИО" В МЕНЮТО
+     ================================================== */
+  function initMenuButton() {
+    const btn = document.getElementById('openRadioPageBtn');
+    if (btn) {
+      btn.addEventListener('click', function() {
+        window.location.href = 'radio.html';
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      initRadioBar();
+      initMenuButton();
+    });
+  } else {
+    initRadioBar();
+    initMenuButton();
+  }
+})();
+</script>
+</body>
+</html>

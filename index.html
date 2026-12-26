@@ -9,10 +9,19 @@
   <meta name="author" content="Deyan">
   <meta property="og:title" content="Atmos — дигитална свободна зона">
   <meta property="og:description" content="Свободен терминален чат. Без акаунти. Без следене. Без алгоритми.">
-  <meta property="og:image" content="https://atoms.free.bg/atmos-preview.jpg">
-  <meta property="og:url" content="https://atoms.free.bg/">
+  <meta property="og:image" content="https://atoms.free.je/atmos-preview.jpg">
+  <meta property="og:url" content="https://atoms.free.je/">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/png" href="ico.png">
+
+  <!-- PWA: инсталиране като приложение -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Atmos">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Atmos — дигитална свободна зона</title>
   <link rel="stylesheet" href="css/ui.css">
 </head>
@@ -125,6 +134,11 @@
   <!-- ФУТЪР -->
   <footer id="appFooter">
     <div>© 2026 Atmos — Свободен чат. Без акаунти. Без следене.</div>
+    <div id="installRow" style="margin-top:4px; display:none;">
+      <small>📲 Приложение: <a href="#" id="installBtn">Инсталирай Atmos на телефона</a></small>
+      <div id="installHelp" style="display:none; margin:6px auto 0; max-width:420px; font-size:12px; line-height:1.5; opacity:.85;"></div>
+    </div>
+    <!-- Старото APK работи с адреса на стария хостинг. Махни този ред, когато старият адрес спре. -->
     <div style="margin-top:4px;">
       <small>Свали Android APK: <a href="https://drive.google.com/file/d/1ERq00DlCwpx7iXKUOyng6DBbzfhR_Qzi/view?usp=drive_link" target="_blank">ТУК</a> (актуализирано приложение - 6.06.26)</small>
     </div>
@@ -183,7 +197,7 @@
 
   <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
-  <script src="js/chat.js"></script>
+  <script src="js/atoms.js"></script>
   <script src="js/main.js"></script>
   <script src="js/fortunes_data.js"></script>
   <script src="js/tarot.js"></script>   <!-- НОВО -->
@@ -344,7 +358,9 @@
       let target = e.target.closest('a');
       if (target && target.href) {
         let href = target.href;
-        if (href.indexOf('atoms.free.bg') === -1 && href.indexOf('localhost') === -1 && href.indexOf('atmos') === -1) {
+        const sameSite = (target.origin === location.origin) || href.indexOf('atoms.free.je') !== -1 ||
+                         href.indexOf('atoms.free.bg') !== -1 || href.indexOf('localhost') !== -1 || href.indexOf('atmos') !== -1;
+        if (!sameSite) {
           e.preventDefault();
           openLink(href);
         }
@@ -621,5 +637,6 @@
   }
 })();
 </script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

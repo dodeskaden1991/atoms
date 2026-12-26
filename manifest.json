@@ -1,33 +1,28 @@
-<<<<<<< HEAD
 {
-  "name": "Atmos",
+  "id": "./",
+  "name": "Atmos — дигитална свободна зона",
   "short_name": "Atmos",
-  "start_url": "/",
+  "description": "Terminal чат без акаунти, радио, игри. Без следене и без алгоритми.",
+  "lang": "bg",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "orientation": "any",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "categories": ["social", "music", "entertainment"],
   "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
     {
-      "src": "ico.png",
-      "sizes": "192x192",
-      "type": "image/png"
+      "name": "Радио",
+      "short_name": "Радио",
+      "url": "radio.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
-=======
-{
-  "name": "Atmos",
-  "short_name": "Atmos",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
-  "icons": [
-    {
-      "src": "ico.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    }
-  ]
-}
->>>>>>> 3c7b51dcdb7aaf2300500fbcce31ea2d68faa6ef
