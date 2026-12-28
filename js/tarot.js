@@ -190,8 +190,15 @@ function tarotCombos(cards) {
   const byId = {};
   cards.forEach(c => { byId[c.id] = c; });
   const fits = (c, o) => o === "*" || (o === "r") === c.isReversed;
+  const seen = new Set();
   return list
     .filter(([a, b, o]) => byId[a] && byId[b] && fits(byId[a], o[0]) && fits(byId[b], o[1] || o[0]))
+    .filter(([a, b]) => {
+      const key = [a, b].sort().join("|");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .slice(0, 2)
     .map(x => x[3]);
 }
@@ -203,6 +210,10 @@ function tarotPatterns(cards) {
 
   if (n - minors.length >= Math.floor(n / 2) + 1) {
     out.push("Много старши аркани – темата е голяма и не зависи само от теб.");
+  }
+
+  if (cards.filter(c => c.isReversed).length >= Math.max(3, n - 1)) {
+    out.push("Повечето карти са обърнати – нещо е задържано или се решава вътре в теб.");
   }
 
   const nums = {};
@@ -224,6 +235,13 @@ function tarotPatterns(cards) {
   };
   if (sorted[0] && sorted[0][1] >= need && (!sorted[1] || sorted[1][1] < sorted[0][1])) {
     out.push(`Основната тема са ${themes[sorted[0][0]]}.`);
+  }
+
+  if (suits.wands >= 2 && suits.cups >= 2) {
+    out.push("Огън и вода се срещат – импулсът и чувствата те дърпат в различни посоки.");
+  }
+  if (suits.swords >= 2 && suits.pentacles >= 2) {
+    out.push("Въздух и земя се срещат – идеите трябва да минат проверка с практиката.");
   }
 
   if (n === 5) {
