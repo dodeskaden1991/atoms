@@ -141,56 +141,151 @@ function runesGetCardLayout(count) {
 }
 
 /* =========================================================
-   ОБОБЩЕНИЕ
+   ОБОБЩЕНИЕ: тон по позиции, разказ, комбинации, модели, съвет
 ========================================================= */
 
-function generateRunesSummary(runes) {
+const RUNE_WEIGHTS = {
+  default: [0.7, 1, 1.5],
+  odin:    [1, 0.5, 1, 1, 2],
+  hammer:  [1, 0.7, 1],
+  cross:   [1, 1, 1, 2]
+};
+
+const RUNE_ADVICE = {
+  1: { 1: "действай и изграждай – моментът помага", 0: "пресметни ресурсите си, преди да тръгнеш", "-1": "пази каквото имаш и не поемай излишен риск" },
+  2: { 1: "използвай промяната, не я отлагай", 0: "изчакай и наблюдавай – още не е ясно", "-1": "не насилвай нещата, мини стъпка по стъпка" },
+  3: { 1: "довери се на хората и на себе си и продължи", 0: "остани честен и търпелив", "-1": "потърси подкрепа и изясни отношенията, преди да решиш" }
+};
+
+function runeAett(r) { return r.number <= 8 ? 1 : r.number <= 16 ? 2 : 3; }
+function runeTone(r) { return r.tone ? r.tone[r.isReversed ? 1 : 0] : 0; }
+function runeKeyword(r) { return r.keywords[r.isReversed ? "reversed" : "upright"][0]; }
+
+function runesOverall(runes, spreadKey) {
+  const w = RUNE_WEIGHTS[spreadKey] || [];
+  let sum = 0, total = 0;
+  runes.forEach((r, i) => { const k = w[i] || 1; sum += runeTone(r) * k; total += k; });
+  const s = sum / total;
+  if (s >= 0.55) return "Руните са много благоприятни.";
+  if (s >= 0.15) return "Руните са по-скоро благоприятни, с едно наум.";
+  if (s > -0.15) return "Руните са смесени – много зависи как ще подходиш.";
+  if (s > -0.55) return "Руните искат внимание – има спънки по пътя.";
+  return "Периодът изглежда тежък, но не е присъда – дай си време.";
+}
+
+function runesStory(runes, spreadKey) {
+  const k = runes.map(r => `„${runeKeyword(r)}“`);
+  if (spreadKey === "odin") return `В центъра стои ${k[0]}, зад гърба ти е ${k[1]}, напред се задава ${k[2]}, действието минава през ${k[3]}, а резултатът сочи ${k[4]}.`;
+  if (spreadKey === "hammer") return `Положението е белязано от ${k[0]}, предизвикателството е свързано с ${k[1]}, а ударът на Мьолнир минава през ${k[2]}.`;
+  if (spreadKey === "cross") return `При теб водещо е ${k[0]}, ситуацията носи ${k[1]}, съветът минава през ${k[2]}, а резултатът сочи ${k[3]}.`;
+  return `Тръгваш от ${k[0]}, сега си в ${k[1]}, а посоката е към ${k[2]}.`;
+}
+
+function runesCombos(runes) {
+  const byId = {};
+  runes.forEach(r => { byId[r.id] = r; });
+  const fits = (r, o) => (o === "r") === r.isReversed;
+  return (window.atmosRunesCombos || [])
+    .filter(([a, b, o]) => byId[a] && byId[b] && fits(byId[a], o[0]) && fits(byId[b], o[1]))
+    .slice(0, 2)
+    .map(x => x[3]);
+}
+
+function runesPatterns(runes) {
   const n = runes.length;
-  if (n === 0) return "";
+  const out = [];
 
-  const upright = runes.filter(r => !r.isReversed).length;
-  const ratio = upright / n;
+  if (runes.filter(r => r.isReversed).length > n / 2) {
+    out.push("Повечето руни са обърнати – нещо е задържано или се решава вътре в теб.");
+  }
+  if (runes.filter(r => r.noReversed).length >= Math.ceil(n * 2 / 3)) {
+    out.push("Преобладават руни без обръщане – много от нещата следват свой ход, извън контрола ти.");
+  }
 
-  const aetts = { 1: 0, 2: 0, 3: 0 };
-  runes.forEach(r => {
-    if (r.number <= 8) aetts[1]++;
-    else if (r.number <= 16) aetts[2]++;
-    else aetts[3]++;
-  });
+  const aetts = [0, 0, 0];
+  runes.forEach(r => aetts[runeAett(r) - 1]++);
+  const max = Math.max(...aetts);
+  const need = n === 12 ? 6 : n >= 4 ? 3 : 2;
+  if (max >= need && aetts.filter(x => x === max).length === 1) {
+    out.push([
+      "Води етът на Фрея – темата е за ресурси, дарби и начала.",
+      "Води етът на Хеймдал – темата е за изпитания и промяна.",
+      "Води етът на Тюр – темата е за хората, дълга и израстването."
+    ][aetts.indexOf(max)]);
+  }
+  return out.slice(0, 2);
+}
 
-  const dominantAett = Object.keys(aetts).reduce(
-    (a, b) => aetts[a] > aetts[b] ? a : b,
-    "1"
-  );
+function runesTopic(question) {
+  const q = (question || "").toLowerCase();
+  const has = stems => new RegExp(`(^|[^а-я])(${stems})`).test(q);
+  if (has("любов|връзка|гадже|партньор|брак|чувства|влюб")) return { label: "любовта", wheel: 6, ids: ["gebo", "wunjo", "ehwaz", "berkano"] };
+  if (has("пари($|[^а-я])|парите|финанс|заплат|дълг($|[^а-я])|дългове|кредит|доход")) return { label: "парите", wheel: 1, ids: ["fehu", "jera", "othala"] };
+  if (has("работа|работата|кариер|шеф|проект|бизнес|изпит")) return { label: "работата", wheel: 9, ids: ["fehu", "jera", "tiwaz", "kenaz", "raidho"] };
+  return null;
+}
 
-  const aettLabels = {
-    "1": "първият ет (Freyr) — материално, съзидание и начало",
-    "2": "вторият ет (Hagal) — трансформация, изпитания и промяна",
-    "3": "третият ет (Tyr) — дух, справедливост и висше съзнание"
-  };
+function runesTopicLine(runes, spreadKey, question) {
+  const t = runesTopic(question);
+  if (!t) return "";
+  const r = spreadKey === "wheel" ? runes[t.wheel] : runes.find(x => t.ids.includes(x.id));
+  if (!r) return "";
+  return `За ${t.label} говори ${r.name}: „${runeKeyword(r)}“.`;
+}
 
-  let summary = "";
+function runesWheelAreas(runes) {
+  const names = RUNE_SPREADS.wheel.positions.map(p => p.toLowerCase());
+  const pick = v => runes.map((r, i) => ({ r, i })).filter(x => x.i > 0 && runeTone(x.r) === v).slice(0, 3).map(x => names[x.i]);
+  const good = pick(1), hard = pick(-1);
+  return [
+    `В момента водещо за теб е „${runeKeyword(runes[0])}“.`,
+    good.length ? `Подкрепа личи в: ${good.join(", ")}.` : "",
+    hard.length ? `Внимание искат: ${hard.join(", ")}.` : ""
+  ];
+}
 
-  if (ratio >= 0.8) {
-    summary += "Силно положително четене. Руните са предимно в права позиция — силите са на твоя страна. ";
-  } else if (ratio >= 0.6) {
-    summary += "Като цяло положително четене с леки предупреждения. Посоката е добра. ";
-  } else if (ratio >= 0.4) {
-    summary += "Смесено четене. Силите са в баланс — важно е как ще подходиш. ";
+function generateRunesSummary(runes, spreadKey = "default", question = "") {
+  if (!runes.length) return "";
+  const parts = [runesOverall(runes, spreadKey)];
+  if (spreadKey === "wheel") {
+    parts.push(...runesWheelAreas(runes), ...runesCombos(runes), ...runesPatterns(runes), runesTopicLine(runes, spreadKey, question));
   } else {
-    summary += "Предизвикателно четене. Повечето руни са обърнати — има блокажи, изискващи внимание. ";
+    const idx = spreadKey === "odin" ? 3 : spreadKey === "cross" ? 2 : runes.length - 1;
+    const a = runes[idx];
+    parts.push(
+      runesStory(runes, spreadKey),
+      ...runesCombos(runes),
+      ...runesPatterns(runes),
+      runesTopicLine(runes, spreadKey, question),
+      `Съвет: ${RUNE_ADVICE[runeAett(a)][runeTone(a)]}.`
+    );
   }
+  return parts.filter(Boolean).join(" ");
+}
 
-  const hasNoReversed = runes.some(r => r.noReversed);
-  if (hasNoReversed) {
-    summary += "Присъстват и руни, които не се обръщат — тяхната сила е константна и насочваща. ";
-  }
+/* Обобщение в картинката: шрифтът се смалява, докато се побере над footer-а */
+function runesDrawSummary(ctx, text, y, startSize, family) {
+  const canvas = ctx.canvas;
+  const room = canvas.height - 145 - y;
+  let size = startSize + 1, lines;
+  do {
+    size--;
+    ctx.font = `italic ${size}px ${family}`;
+    lines = runesWrapText(ctx, text, canvas.width - 180);
+  } while (lines.length * (size + 8) > room && size > 15);
+  lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, y + i * (size + 8)));
+}
 
-  if (aetts[dominantAett] >= Math.ceil(n / 6)) {
-    summary += `Основната тема е свързана с ${aettLabels[dominantAett]}.`;
-  }
-
-  return summary.trim();
+function runesSaveToCache(entry) {
+  try {
+    const cache = JSON.parse(localStorage.getItem('fortune_cache') || '[]');
+    cache.push(entry);
+    while (cache.length > 5) cache.shift();
+    while (cache.length) {
+      try { localStorage.setItem('fortune_cache', JSON.stringify(cache)); break; }
+      catch (e) { cache.shift(); }
+    }
+  } catch (e) {}
 }
 
 /* =========================================================
@@ -269,14 +364,16 @@ function runesRead(cmd) {
   if (question.length > 200) question = question.substring(0, 200) + "...";
 
   const spread = RUNE_SPREADS[spreadKey];
+  // Теглене без повторение в един разклад
+  const deck = (window.atmosRunes || []).slice();
+  if (deck.length < spread.count) return "Грешка: липсват руни в runes_data.js";
   const runes = [];
   for (let i = 0; i < spread.count; i++) {
-    const r = drawRandomRune();
-    if (!r) return "Грешка: липсват руни в runes_data.js";
-    runes.push(r);
+    const [picked] = deck.splice(Math.floor(Math.random() * deck.length), 1);
+    runes.push(Object.assign({}, picked, { isReversed: picked.noReversed ? false : Math.random() < 0.5 }));
   }
 
-  const summary = generateRunesSummary(runes);
+  const summary = generateRunesSummary(runes, spreadKey, question);
   const dateStr = runesGetDateStr();
 
   let readingText = `[RUNES READING — ${spread.label}]\nВъпрос: "${question}"\n\n`;
@@ -499,38 +596,28 @@ async function renderRunesReadingCard(reading) {
   yCursor += 40;
 
   ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 24px ${S.fontHead}`;
-  const sLines = runesWrapText(ctx, reading.summary, canvas.width - 200, 4);
-  sLines.forEach(line => {
-    ctx.fillText(line, canvas.width / 2, yCursor);
-    yCursor += 34;
-  });
+  runesDrawSummary(ctx, reading.summary, yCursor, 24, S.fontHead);
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, canvas.height - 130); ctx.lineTo(canvas.width - 120, canvas.height - 130); ctx.stroke();
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText(`ATMOS RUNES ENGINE // ${reading.spreadName || 'SPREAD'}`, canvas.width / 2, canvas.height - 90);
+  ctx.fillText(`ATMOS RUNES ENGINE // ${reading.spreadName || 'SPREAD'}`, canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
   catch (e) { return "Грешка: canvas е замърсен от CORS."; }
 
-  try {
-    let cache = JSON.parse(localStorage.getItem('fortune_cache') || '[]');
-    cache.push({
+  runesSaveToCache({
       text: `RUNES ${reading.spreadName}: ${reading.question}`,
       date: reading.date, timestamp: Date.now(),
       type: 'runes_reading', image: imageBase64
     });
-    if (cache.length > 50) cache.shift();
-    localStorage.setItem('fortune_cache', JSON.stringify(cache));
-  } catch (e) {}
 
     const activeDb = window.db || (typeof firebase !== "undefined" ? firebase.database() : null);
   if (activeDb) {
@@ -731,14 +818,11 @@ async function renderRunicWheelCard(reading) {
     ctx.font = `bold ${fs}px ${S.fontMono}`;
     ctx.fillText(`${i + 1}.`, x, y);
 
+    const area = (reading.positions[i] || "").toLowerCase();
+    const dir = r.isReversed ? " (обърн.)" : "";
     ctx.fillStyle = S.textPrimary;
-    ctx.font = `bold ${fs}px ${S.fontHead}`;
-    ctx.fillText(r.name || "", x + 35, y);
-
-    ctx.fillStyle = S.textMuted;
-    ctx.font = `${fs - 2}px ${S.fontHead}`;
-    const dir = r.isReversed ? "(обърн.)" : "(права)";
-    ctx.fillText(dir, x + 35 + 120, y);
+    ctx.font = `${fs}px ${S.fontHead}`;
+    ctx.fillText(`${area}: ${r.name}${dir}`, x + 38, y);
   }
   ctx.textAlign = "center";
 
@@ -752,11 +836,7 @@ async function renderRunicWheelCard(reading) {
   ctx.fillText("[ОБОБЩЕНИЕ]", canvas.width / 2, summaryY + 10);
 
   ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 20px ${S.fontHead}`;
-  const sLines = runesWrapText(ctx, reading.summary || "", canvas.width - 200, 3);
-  sLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, summaryY + 50 + i * 30);
-  });
+  runesDrawSummary(ctx, reading.summary || "", summaryY + 50, 21, S.fontHead);
 
   /* FOOTER */
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
@@ -764,27 +844,22 @@ async function renderRunicWheelCard(reading) {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS RUNES ENGINE // RUNIC WHEEL", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS RUNES ENGINE // RUNIC WHEEL", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   /* ЕКСПОРТ */
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
   catch (e) { return "Грешка: canvas е замърсен от CORS."; }
 
-  try {
-    let cache = JSON.parse(localStorage.getItem('fortune_cache') || '[]');
-    cache.push({
+  runesSaveToCache({
       text: `RUNES WHEEL: ${reading.question}`,
       date: reading.date, timestamp: Date.now(),
       type: 'runes_reading', image: imageBase64
     });
-    if (cache.length > 50) cache.shift();
-    localStorage.setItem('fortune_cache', JSON.stringify(cache));
-  } catch (e) {}
 
     const activeDb = window.db || (typeof firebase !== "undefined" ? firebase.database() : null);
   if (activeDb) {
@@ -993,25 +1068,20 @@ async function generateRuneCard() {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS RUNES ENGINE // ELDER FUTHARK", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS RUNES ENGINE // ELDER FUTHARK", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
   catch (e) { return "Грешка: canvas е замърсен от CORS."; }
 
-  try {
-    let cache = JSON.parse(localStorage.getItem('fortune_cache') || '[]');
-    cache.push({
+  runesSaveToCache({
       text: `${rune.name} (${rune.isReversed ? "reversed" : "upright"})`,
       date: dateStr, timestamp: Date.now(), type: 'rune', runeId: rune.id, image: imageBase64
     });
-    if (cache.length > 50) cache.shift();
-    localStorage.setItem('fortune_cache', JSON.stringify(cache));
-  } catch (e) {}
 
   const activeDb = window.db || (typeof firebase !== "undefined" ? firebase.database() : null);
   if (activeDb) {
