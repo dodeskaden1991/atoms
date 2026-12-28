@@ -122,47 +122,111 @@ function oghamGetCardLayout(count) {
 }
 
 /* =========================================================
-   ОБОБЩЕНИЕ
+   ОБОБЩЕНИЕ: тон по позиции, разказ, комбинации, модели, съвет
 ========================================================= */
 
-function generateOghamSummary(oghams) {
-  const n = oghams.length;
-  if (n === 0) return "";
+const OGHAM_WEIGHTS = {
+  default: [0.7, 1, 1.5],
+  druid:   [1, 0.7, 1],
+  grove:   [1, 0.7, 0.7, 0.7, 2],
+  cross:   [1, 1, 1, 2]
+};
 
-  const upright = oghams.filter(o => !o.isReversed).length;
-  const ratio = upright / n;
+const OGHAM_ADVICE = {
+  1: { 1: "направи първата крачка", 0: "изчакай, докато посоката се изясни", "-1": "пусни това, което те задържа" },
+  2: { 1: "действай смело, но обмислено", 0: "дай време на нещата да узреят", "-1": "не форсирай – събери сили" },
+  3: { 1: "довери се на прозрението си", 0: "приеми промяната, вместо да ѝ се противиш", "-1": "погледни честно какво избягваш" },
+  4: { 1: "дръж поглед върху далечната цел и потърси своите хора", 0: "бъди гъвкав и търпелив", "-1": "върни се към корените и подкрепата си" }
+};
 
-  const aicmes = { 1: 0, 2: 0, 3: 0, 4: 0 };
-  oghams.forEach(o => { aicmes[o.aicme]++; });
+function oghamTone(o) { return o.tone ? o.tone[o.isReversed ? 1 : 0] : 0; }
+function oghamKeyword(o) { return o.keywords[o.isReversed ? "reversed" : "upright"][0]; }
 
-  const dominantAicme = Object.keys(aicmes).reduce(
-    (a, b) => aicmes[a] > aicmes[b] ? a : b, "1"
-  );
+function oghamOverall(items, spreadKey) {
+  const w = OGHAM_WEIGHTS[spreadKey] || [];
+  let sum = 0, total = 0;
+  items.forEach((o, i) => { const k = w[i] || 1; sum += oghamTone(o) * k; total += k; });
+  const s = sum / total;
+  if (s >= 0.55) return "Гората е много благосклонна.";
+  if (s >= 0.15) return "Дърветата са по-скоро благосклонни, с едно наум.";
+  if (s > -0.15) return "Знаците са смесени – много зависи как ще подходиш.";
+  if (s > -0.55) return "Дърветата искат внимание – има спънки по пътя.";
+  return "Периодът изглежда тежък, но не е присъда – дай си време.";
+}
 
-  const aicmeLabels = {
-    "1": "първата група (Beith) — начало, пречистване и основи",
-    "2": "втората група (Huath) — изпитания, търпение и трансформация",
-    "3": "третата група (Muin) — истина, съдба и дълбоко познание",
-    "4": "четвъртата група (Ailm) — визия, общност и завършване"
-  };
+function oghamStory(items, spreadKey) {
+  const k = items.map(o => `„${oghamKeyword(o)}“`);
+  if (spreadKey === "druid") return `Положението е белязано от ${k[0]}, предизвикателството е свързано с ${k[1]}, а действието минава през ${k[2]}.`;
+  if (spreadKey === "grove") return `В основата стои ${k[0]}, предизвикателството е свързано с ${k[1]}, съветът минава през ${k[2]}, действието – през ${k[3]}, а изходът сочи ${k[4]}.`;
+  if (spreadKey === "cross") return `При теб водещо е ${k[0]}, ситуацията носи ${k[1]}, съветът минава през ${k[2]}, а резултатът сочи ${k[3]}.`;
+  return `Тръгваш от ${k[0]}, сега си в ${k[1]}, а посоката е към ${k[2]}.`;
+}
 
-  let summary = "";
+function oghamCombos(items) {
+  const byId = {};
+  items.forEach(o => { byId[o.id] = o; });
+  const fits = (o, dir) => (dir === "r") === o.isReversed;
+  return (window.atmosOghamCombos || [])
+    .filter(([a, b, d]) => byId[a] && byId[b] && fits(byId[a], d[0]) && fits(byId[b], d[1]))
+    .slice(0, 2)
+    .map(x => x[3]);
+}
 
-  if (ratio >= 0.8) {
-    summary += "Силно положително четене. Дърветата са предимно в права позиция — гората е с теб. ";
-  } else if (ratio >= 0.6) {
-    summary += "Като цяло положително четене. Има леки предупреждения, но пътят е открит. ";
-  } else if (ratio >= 0.4) {
-    summary += "Смесено четене. Силите са в баланс — важно е как ще подходиш. ";
-  } else {
-    summary += "Предизвикателно четене. Повечето дървета са обърнати — има блокажи, изискващи внимание. ";
+function oghamPatterns(items) {
+  const n = items.length;
+  const out = [];
+  if (items.filter(o => o.isReversed).length > n / 2) {
+    out.push("Повечето букви са обърнати – нещо е задържано или се решава вътре в теб.");
   }
-
-  if (aicmes[dominantAicme] >= 2) {
-    summary += `Основната тема е свързана с ${aicmeLabels[dominantAicme]}.`;
+  const groups = [0, 0, 0, 0];
+  items.forEach(o => groups[o.aicme - 1]++);
+  const max = Math.max(...groups);
+  if (max >= (n >= 4 ? 3 : 2) && groups.filter(x => x === max).length === 1) {
+    out.push([
+      "Води групата на Брезата – темата е за начала и основи.",
+      "Води групата на Глога – темата е за изпитания и търпение.",
+      "Води групата на Лозата – темата е за истината и промяната.",
+      "Води групата на Елата – темата е за визия, общност и завършване."
+    ][groups.indexOf(max)]);
   }
+  return out;
+}
 
-  return summary.trim();
+function oghamTopicLine(items, question) {
+  const q = (question || "").toLowerCase();
+  const has = stems => new RegExp(`(^|[^а-я])(${stems})`).test(q);
+  let label, ids;
+  if (has("любов|връзка|гадже|партньор|брак|чувства|влюб")) { label = "любовта"; ids = ["quert", "saille", "nion"]; }
+  else if (has("пари($|[^а-я])|парите|финанс|заплат|дълг($|[^а-я])|дългове|кредит|доход")) { label = "парите"; ids = ["onn", "duir"]; }
+  else if (has("работа|работата|кариер|шеф|проект|бизнес|изпит")) { label = "работата"; ids = ["duir", "fearn", "coll", "ailm", "tinne"]; }
+  else return "";
+  const o = items.find(x => ids.includes(x.id));
+  return o ? `За ${label} говори ${o.name} (${o.tree}): „${oghamKeyword(o)}“.` : "";
+}
+
+function generateOghamSummary(items, spreadKey = "default", question = "") {
+  if (!items.length) return "";
+  const a = items[spreadKey === "grove" || spreadKey === "cross" ? 2 : items.length - 1];
+  return [
+    oghamOverall(items, spreadKey),
+    oghamStory(items, spreadKey),
+    ...oghamCombos(items),
+    ...oghamPatterns(items),
+    oghamTopicLine(items, question),
+    `Съвет: ${OGHAM_ADVICE[a.aicme][oghamTone(a)]}.`
+  ].filter(Boolean).join(" ");
+}
+
+function oghamSaveToCache(entry) {
+  try {
+    const cache = JSON.parse(localStorage.getItem('fortune_cache') || '[]');
+    cache.push(entry);
+    while (cache.length > 5) cache.shift();
+    while (cache.length) {
+      try { localStorage.setItem('fortune_cache', JSON.stringify(cache)); break; }
+      catch (e) { cache.shift(); }
+    }
+  } catch (e) {}
 }
 
 /* =========================================================
@@ -238,14 +302,16 @@ function oghamRead(cmd) {
   if (question.length > 200) question = question.substring(0, 200) + "...";
 
   const spread = OGHAM_SPREADS[spreadKey];
+  // Теглене без повторение в един разклад
+  const deck = (window.atmosOgham || []).slice();
+  if (deck.length < spread.count) return "Грешка: липсват огам букви в ogham_data.js";
   const items = [];
   for (let i = 0; i < spread.count; i++) {
-    const o = drawRandomOgham();
-    if (!o) return "Грешка: липсват огам букви в ogham_data.js";
-    items.push(o);
+    const [picked] = deck.splice(Math.floor(Math.random() * deck.length), 1);
+    items.push(Object.assign({}, picked, { isReversed: Math.random() < 0.5 }));
   }
 
-  const summary = generateOghamSummary(items);
+  const summary = generateOghamSummary(items, spreadKey, question);
   const dateStr = oghamGetDateStr();
 
   let readingText = `[OGHAM READING — ${spread.label}]\nВъпрос: "${question}"\n\n`;
@@ -469,11 +535,17 @@ async function renderOghamReadingCard(reading) {
   yCursor += 40;
 
   ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 24px ${S.fontHead}`;
-  const sLines = oghamWrapText(ctx, reading.summary, canvas.width - 200, 4);
+  // Шрифтът се смалява, докато обобщението се побере над footer-а
+  const room = canvas.height - 145 - yCursor;
+  let sSize = 25, sLines;
+  do {
+    sSize--;
+    ctx.font = `italic ${sSize}px ${S.fontHead}`;
+    sLines = oghamWrapText(ctx, reading.summary, canvas.width - 180);
+  } while (sLines.length * (sSize + 8) > room && sSize > 15);
   sLines.forEach(line => {
     ctx.fillText(line, canvas.width / 2, yCursor);
-    yCursor += 34;
+    yCursor += sSize + 8;
   });
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
@@ -481,26 +553,21 @@ async function renderOghamReadingCard(reading) {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText(`ATMOS OGHAM ENGINE // ${reading.spreadName || 'SPREAD'}`, canvas.width / 2, canvas.height - 90);
+  ctx.fillText(`ATMOS OGHAM ENGINE // ${reading.spreadName || 'SPREAD'}`, canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
   catch (e) { return "Грешка: canvas е замърсен от CORS."; }
 
-  try {
-    let cache = JSON.parse(localStorage.getItem('fortune_cache') || '[]');
-    cache.push({
+  oghamSaveToCache({
       text: `OGHAM ${reading.spreadName}: ${reading.question}`,
       date: reading.date, timestamp: Date.now(),
       type: 'ogham_reading', image: imageBase64
     });
-    if (cache.length > 50) cache.shift();
-    localStorage.setItem('fortune_cache', JSON.stringify(cache));
-  } catch (e) {}
 
   const activeDb = window.db || (typeof firebase !== "undefined" ? firebase.database() : null);
   if (activeDb) {
@@ -701,25 +768,20 @@ async function generateOghamCard() {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS OGHAM ENGINE // CELTIC TREE ALPHABET", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS OGHAM ENGINE // CELTIC TREE ALPHABET", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
   catch (e) { return "Грешка: canvas е замърсен от CORS."; }
 
-  try {
-    let cache = JSON.parse(localStorage.getItem('fortune_cache') || '[]');
-    cache.push({
+  oghamSaveToCache({
       text: `${o.name} (${o.isReversed ? "reversed" : "upright"})`,
       date: dateStr, timestamp: Date.now(), type: 'ogham', oghamId: o.id, image: imageBase64
     });
-    if (cache.length > 50) cache.shift();
-    localStorage.setItem('fortune_cache', JSON.stringify(cache));
-  } catch (e) {}
 
   const activeDb = window.db || (typeof firebase !== "undefined" ? firebase.database() : null);
   if (activeDb) {
