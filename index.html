@@ -99,6 +99,7 @@
           <li><button id="switchViewBtn" title="Към класическия интерфейс">🔄 Класически</button></li>
           <li><button id="themeToggle" title="Превключи тема">🌓 Тема</button></li>
           <li><button id="openRadioPageBtn" title="Отвори радиото">📻 Радио</button></li>
+          <li><button id="notifyMenuBtn" title="Известия за лични съобщения">🔔 Известия</button></li>
           <li><button id="openOraclePageBtn" title="Отвори оракула">🔮 Оракул</button></li>
         </ul>
       </section>
@@ -135,6 +136,9 @@
   <!-- ФУТЪР -->
  <footer id="appFooter">
     <div>© <span id="currentYear"></span> Atmos — Свободен чат. Без акаунти. Без следене.</div>
+    <div id="notifyRow" style="margin-top:4px;">
+      <small>🔔 <a href="#" id="notifyBtn">Известия за съобщения</a> <span id="notifyState"></span></small>
+    </div>
     <div id="installRow" style="margin-top:4px; display:none;">
       <small>📲 Приложение: <a href="#" id="installBtn">Инсталирай Atmos на телефона (IOS и Android PWA)</a></small>
       <div id="installHelp" style="display:none; margin:6px auto 0; max-width:420px; font-size:12px; line-height:1.5; opacity:.85;"></div>
@@ -642,5 +646,6 @@
 })();
 </script>
   <script src="js/pwa.js"></script>
+  <script src="js/push.js"></script>
 </body>
 </html>

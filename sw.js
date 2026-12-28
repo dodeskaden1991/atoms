@@ -2,7 +2,7 @@
 // - Навигациите (HTML страниците) винаги са от мрежата; ако няма връзка -> offline.html.
 // - Статичните файлове (css/js/картинки) са "първо мрежа, после кеш", така че обновяванията на сайта се виждат веднага.
 // - НЕ пипа: Firebase, gstatic, аудио потока (друг адрес), заявки с Range, не-GET заявки.
-const VERSION = "v1";                       // смени го (v2, v3 ...), ако искаш да изчистиш кеша
+const VERSION = "v2";                       // смени го (v2, v3 ...), ако искаш да изчистиш кеша
 const CACHE = "atmos-cache-" + VERSION;
 const OFFLINE_URL = "offline.html";
 const PRECACHE = [OFFLINE_URL, "ico.png", "icons/icon-192.png"];
@@ -65,4 +65,41 @@ self.addEventListener("fetch", event => {
   const req = event.request;
   if (!shouldHandle(req)) return;
   event.respondWith(req.mode === "navigate" ? handleNavigation(req) : handleAsset(req));
+});
+
+// ---------------------------------------------------------------- Известия (Web Push)
+// Сървърът (atmos-push.py) праща JSON: { title, body, tag, renotify, url }. Текст на съобщения НЯМА.
+self.addEventListener("push", event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) { data = {}; }
+  const title = String(data.title || "Atmos").slice(0, 80);
+  const options = {
+    body: String(data.body || "").slice(0, 200),
+    icon: "icons/icon-192.png",
+    badge: "icons/icon-192.png",
+    tag: String(data.tag || "atmos"),
+    renotify: !!data.renotify,
+    data: { url: String(data.url || "./") }
+  };
+  // Браузърът изисква всяко push събитие да покаже известие
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const raw = (event.notification.data && event.notification.data.url) || "./";
+  let target;
+  try { target = new URL(raw, self.registration.scope).href; } catch (_) { target = self.registration.scope; }
+  // само адреси в нашия сайт
+  if (!target.startsWith(self.registration.scope)) target = self.registration.scope;
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of all) {
+      if (c.url.startsWith(self.registration.scope) && "focus" in c) {
+        await c.focus();
+        return;
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
 });
