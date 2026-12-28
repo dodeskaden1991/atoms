@@ -662,6 +662,7 @@ async function lenormandGrand(gender, question) {
     mirrorPairs: mirrors,
     readingText: readingText,
     summary: grandReading.short,
+    sections: grandReading.sections,
     date: dateStr
   };
     lenormandSaveLast(readingData);
@@ -846,7 +847,20 @@ function generateGrandReading(question, grid, sigIndex) {
   ].filter(Boolean).join(" ");
 
   out += `\n━━━ ОБОБЩЕНИЕ ━━━\n${short}\n\n🃏 Пълната подредба е в картинката по-долу.\n`;
-  return { text: out, short: short };
+  const pick = (label, c) => c ? `${label}: ${c.nameBg} – ${lenormandGrammar(c).effect}.` : "";
+  const sections = [
+    { title: "ОКОЛО ТЕБ", lines: [
+      pick("Зад гърба ти", at(row, col - 1)),
+      pick("Пред теб", at(row, col + 1)),
+      pick("В мислите ти", at(row - 1, col)),
+      pick("Под твой контрол", at(row + 1, col))
+    ].filter(Boolean) },
+    { title: "СКРИТИ ВЛИЯНИЯ", lines: knights.map(c => `${c.nameBg} – ${lenormandGrammar(c).effect}.`) },
+    { title: "ТЕМИ", lines: Object.values(themeText) },
+    { title: "РЕЗЮМЕ", lines: [`${lenormandVerdict(score)} Съвет: ${lenormandGrammar(ahead).advice}.`] }
+  ];
+
+  return { text: out, short: short, sections: sections };
 }
 
 /* =========================================================
@@ -1267,7 +1281,7 @@ async function lenormandRenderGrandCard(data) {
   const gridX = 60;
   const gridY = 320;
   const gridW = canvas.width - 120;
-  const gridH = 900;
+  const gridH = 720;
 
   const cardW = (gridW - 8 * 6) / 9; // 6px gap
   const cardH = (gridH - 3 * 6) / 4;
@@ -1360,33 +1374,47 @@ async function lenormandRenderGrandCard(data) {
     }
   }
 
-  /* ЛЕГЕНДА */
-  const legendY = gridY + gridH + 40;
-
+  /* ЛЕГЕНДА (на един ред) */
+  const legendY = gridY + gridH + 30;
+  ctx.font = `bold 17px ${S.fontMono}`;
   ctx.fillStyle = S.accentDeep;
-  ctx.font = `bold 18px ${S.fontMono}`;
-  ctx.fillText("● ЗЛАТНА РАМКА = ТИ (Significator)", canvas.width / 2, legendY);
+  ctx.fillText("● РАМКА = ТИ", 230, legendY);
   ctx.fillStyle = S.accent;
-  ctx.fillText("● ЗЛАТЕН ФОН = Кутията на 9-те", canvas.width / 2, legendY + 28);
+  ctx.fillText("● ФОН = Кутията на 9-те", canvas.width / 2, legendY);
   ctx.fillStyle = S.accentBlue;
-  ctx.fillText("● СИНЯ РАМКА = Ход на коня", canvas.width / 2, legendY + 56);
+  ctx.fillText("● СИНЯ = Ход на коня", 850, legendY);
 
-  /* РЕЗЮМЕ */
-  const resY = legendY + 100;
-  ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(120, resY);
-  ctx.lineTo(canvas.width - 120, resY);
-  ctx.stroke();
+  /* СЕКЦИИ: шрифтът се смалява, докато всичко се побере */
+  const sections = data.sections || [{ title: "РЕЗЮМЕ", lines: [data.summary || ""] }];
+  const top = legendY + 30;
+  const bottom = canvas.height - 145;
+  let size = 24, blocks, height;
+  do {
+    size--;
+    ctx.font = `${size}px ${S.fontHead}`;
+    blocks = sections.map(s => ({
+      title: s.title,
+      lines: s.lines.reduce((all, t) => all.concat(lenormandWrapText(ctx, t, canvas.width - 160)), [])
+    }));
+    height = blocks.reduce((h, s) => h + 52 + s.lines.length * (size + 7), 0);
+  } while (top + height > bottom && size > 14);
 
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 20px ${S.fontMono}`;
-  ctx.fillText("РЕЗЮМЕ", canvas.width / 2, resY + 35);
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `22px ${S.fontHead}`;
-
-  lenormandFitText(ctx, data.summary || "", resY + 75, canvas.height - 145, 24, "");
+  let y = top;
+  blocks.forEach(s => {
+    ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(120, y); ctx.lineTo(canvas.width - 120, y); ctx.stroke();
+    ctx.fillStyle = S.accent;
+    ctx.font = `bold 19px ${S.fontMono}`;
+    ctx.fillText(s.title, canvas.width / 2, y + 22);
+    y += 50;
+    ctx.fillStyle = S.textPrimary;
+    ctx.font = `${size}px ${S.fontHead}`;
+    s.lines.forEach(line => {
+      ctx.fillText(line, canvas.width / 2, y);
+      y += size + 7;
+    });
+    y += 2;
+  });
 
   /* FOOTER */
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
