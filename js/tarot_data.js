@@ -13,8 +13,9 @@ window.atmosTarot = [
   { id: "major_00", arcana: "major", number: 0, suit: null,
     name: "Шутът", nameEn: "The Fool", symbol: "🃏",
     keywords: { upright: ["начало", "спонтанност", "вяра"], reversed: ["безразсъдство", "наивност", "страх"] },
-    upright: "Ново начало, невинност и свободен дух. Време е за скок във неизвестното с отворено сърце.",
+    upright: "Ново начало, невинност и свободен дух. Време е за скок в неизвестното с отворено сърце.",
     reversed: "Безразсъдство, наивност или страх да поемеш риск. Внимавай къде стъпваш.",
+    tone: [1, -1],
     filename: "major_00.png", override: "https://i.imgur.com/5xI1CG2.jpeg" },
 
   { id: "major_01", arcana: "major", number: 1, suit: null,
@@ -22,6 +23,7 @@ window.atmosTarot = [
     keywords: { upright: ["проявление", "воля", "умение"], reversed: ["манипулация", "талант на вятъра", "измама"] },
     upright: "Имаш всички инструменти. Фокусирай волята си и създай реалността, която искаш.",
     reversed: "Манипулация или неизползван потенциал. Внимавай с илюзии и празни обещания.",
+    tone: [1, -1],
     filename: "major_01.png", override: "https://i.imgur.com/cW3BTw9.jpeg" },
 
   { id: "major_02", arcana: "major", number: 2, suit: null,
@@ -29,6 +31,7 @@ window.atmosTarot = [
     keywords: { upright: ["интуиция", "тайна", "вътрешно знание"], reversed: ["потисната интуиция", "скрити мотиви", "повърхностност"] },
     upright: "Слушай тишината. Отговорът е вътре в теб, не навън.",
     reversed: "Игнорираш вътрешния си глас. Скрити мотиви или тайни излизат наяве.",
+    tone: [1, -1],
     filename: "major_02.png", override: "https://i.imgur.com/ZMVAGg7.jpeg" },
 
   { id: "major_03", arcana: "major", number: 3, suit: null,
@@ -36,6 +39,7 @@ window.atmosTarot = [
     keywords: { upright: ["изобилие", "плодородие", "творчество"], reversed: ["зависимост", "блокада", "пренебрегване"] },
     upright: "Плодородие, изобилие и творческа сила. Време е да се грижиш за себе си.",
     reversed: "Творческа блокада или пренебрегване на собствените нужди. Зависимост от другите.",
+    tone: [1, -1],
     filename: "major_03.png", override: "https://i.imgur.com/pFhBIpn.jpeg" },
 
   { id: "major_04", arcana: "major", number: 4, suit: null,
@@ -43,6 +47,7 @@ window.atmosTarot = [
     keywords: { upright: ["власт", "структура", "защита"], reversed: ["тирания", "закостенялост", "загуба на контрол"] },
     upright: "Стабилност, авторитет и ред. Поеми отговорност и изгради структура.",
     reversed: "Тиран или слаб лидер. Закостенели правила или загуба на контрол.",
+    tone: [1, -1],
     filename: "major_04.png", override: "https://i.imgur.com/yWtuXRn.jpeg" },
 
   { id: "major_05", arcana: "major", number: 5, suit: null,
@@ -50,6 +55,7 @@ window.atmosTarot = [
     keywords: { upright: ["традиция", "духовност", "морал"], reversed: ["бунт", "догматизъм", "лицемерие"] },
     upright: "Традиция, духовно напътствие и общност. Търси мъдрост в утвърденото.",
     reversed: "Бунт срещу нормите или празен догматизъм. Преоцени какво вярваш.",
+    tone: [1, -1],
     filename: "major_05.png", override: "https://i.imgur.com/Kjzezwf.jpeg" },
 
   { id: "major_06", arcana: "major", number: 6, suit: null,
@@ -57,6 +63,7 @@ window.atmosTarot = [
     keywords: { upright: ["любов", "съюз", "избор"], reversed: ["раздяла", "дисбаланс", "погрешен избор"] },
     upright: "Дълбока връзка, съюз и важен избор от сърцето.",
     reversed: "Дисхармония, раздяла или избор, който не идва от сърцето.",
+    tone: [1, -1],
     filename: "major_06.png", override: "https://i.imgur.com/IFFHda2.jpeg" },
 
   { id: "major_07", arcana: "major", number: 7, suit: null,
@@ -64,6 +71,7 @@ window.atmosTarot = [
     keywords: { upright: ["победа", "воля", "контрол"], reversed: ["загуба на посока", "агресия", "провал"] },
     upright: "Победа чрез воля и дисциплина. Дръж здраво юздите.",
     reversed: "Загуба на посока или агресивен контрол. Спри и преосмисли посоката.",
+    tone: [1, -1],
     filename: "major_07.png", override: "https://i.imgur.com/VaRP1wr.jpeg" },
 
   { id: "major_08", arcana: "major", number: 8, suit: null,
@@ -71,6 +79,7 @@ window.atmosTarot = [
     keywords: { upright: ["вътрешна сила", "търпение", "укротяване"], reversed: ["слабост", "съмнение", "неконтролируеми емоции"] },
     upright: "Истинската сила е мека. Укроти страстите с търпение и любов.",
     reversed: "Съмнение в себе си или неконтролируеми емоции. Върни си вътрешния баланс.",
+    tone: [1, -1],
     filename: "major_08.png", override: "https://i.imgur.com/trUNw69.jpeg" },
 
   { id: "major_09", arcana: "major", number: 9, suit: null,
@@ -78,6 +87,7 @@ window.atmosTarot = [
     keywords: { upright: ["мъдрост", "самота", "търсене"], reversed: ["изолация", "самота", "отказ от помощ"] },
     upright: "Време за вътрешно търсене. Мъдростта идва в тишина и самота.",
     reversed: "Опасно оттегляне или отказ от помощ. Излез от изолацията.",
+    tone: [0, -1],
     filename: "major_09.png", override: "https://i.imgur.com/6tRnw9v.jpeg" },
 
   { id: "major_10", arcana: "major", number: 10, suit: null,
@@ -85,6 +95,7 @@ window.atmosTarot = [
     keywords: { upright: ["промяна", "съдба", "цикъл"], reversed: ["лош късмет", "съпротива", "застой"] },
     upright: "Съдбата се обръща в твоя полза. Циклите се сменят — бъди готов.",
     reversed: "Съпротива срещу неизбежната промяна. Пусни контрола.",
+    tone: [1, -1],
     filename: "major_10.png", override: "https://i.imgur.com/fZrfbpL.jpeg" },
 
   { id: "major_11", arcana: "major", number: 11, suit: null,
@@ -92,6 +103,7 @@ window.atmosTarot = [
     keywords: { upright: ["баланс", "истина", "справедливост"], reversed: ["несправедливост", "пристрастие", "бягство"] },
     upright: "Истината излиза наяве. Действай честно и ще получиш справедливост.",
     reversed: "Пристрастие или бягство от отговорност. Претегли нещата отново.",
+    tone: [1, -1],
     filename: "major_11.png", override: "https://i.imgur.com/QnDQLTu.jpeg" },
 
   { id: "major_12", arcana: "major", number: 12, suit: null,
@@ -99,6 +111,7 @@ window.atmosTarot = [
     keywords: { upright: ["пауза", "жертва", "нов поглед"], reversed: ["застой", "мъченичество", "отлагане"] },
     upright: "Спри. Погледни от друг ъгъл. Понякога отпускането е победа.",
     reversed: "Безсмислено мъченичество или отлагане. Пусни това, което не можеш да контролираш.",
+    tone: [0, -1],
     filename: "major_12.png", override: "https://i.imgur.com/pm3GboA.jpeg" },
 
   { id: "major_13", arcana: "major", number: 13, suit: null,
@@ -106,6 +119,7 @@ window.atmosTarot = [
     keywords: { upright: ["край", "трансформация", "ново начало"], reversed: ["съпротива", "застой", "страх"] },
     upright: "Край на един цикъл и раждане на нов. Пусни старото — то вече не ти служи.",
     reversed: "Страх от промяната. Задържаш нещо, което вече е мъртво.",
+    tone: [0, -1],
     filename: "major_13.png", override: "https://i.imgur.com/UZv3NPZ.jpeg" },
 
   { id: "major_14", arcana: "major", number: 14, suit: null,
@@ -113,6 +127,7 @@ window.atmosTarot = [
     keywords: { upright: ["баланс", "търпение", "хармония"], reversed: ["дисбаланс", "крайности", "нетърпение"] },
     upright: "Хармония чрез търпение. Смесвай нещата бавно и внимателно.",
     reversed: "Крайности и нетърпение. Върни се към средата.",
+    tone: [1, -1],
     filename: "major_14.png", override: "https://i.imgur.com/Mkv19fF.jpeg" },
 
   { id: "major_15", arcana: "major", number: 15, suit: null,
@@ -120,6 +135,7 @@ window.atmosTarot = [
     keywords: { upright: ["изкушение", "зависимост", "вериги"], reversed: ["освобождение", "разкъсване", "прозрение"] },
     upright: "Веригите са в ума ти. Зависимости, изкушения и материални капани.",
     reversed: "Освобождаваш се от зависимост или токсична връзка. Продължавай.",
+    tone: [-1, 1],
     filename: "major_15.png", override: "https://i.imgur.com/CmLfLfM.jpeg" },
 
   { id: "major_16", arcana: "major", number: 16, suit: null,
@@ -127,6 +143,7 @@ window.atmosTarot = [
     keywords: { upright: ["разрушение", "прозрение", "промяна"], reversed: ["избягване", "страх", "отлагане"] },
     upright: "Внезапно разрушение, което разчиства пътя за истината. Не се съпротивлявай.",
     reversed: "Избягваш неизбежния срив. По-добре сам да събориш кулата, отколкото тя да падне върху теб.",
+    tone: [-1, 0],
     filename: "major_16.png", override: "https://i.imgur.com/M3wv28o.jpeg" },
 
   { id: "major_17", arcana: "major", number: 17, suit: null,
@@ -134,6 +151,7 @@ window.atmosTarot = [
     keywords: { upright: ["надежда", "вдъхновение", "лечение"], reversed: ["загуба на вяра", "отчаяние", "откъснатост"] },
     upright: "Надежда, вдъхновение и духовно напътствие. Вселената те води.",
     reversed: "Загубил си вяра. Спомни си защо започна.",
+    tone: [1, -1],
     filename: "major_17.png", override: "https://i.imgur.com/UiH12eT.jpeg" },
 
   { id: "major_18", arcana: "major", number: 18, suit: null,
@@ -141,6 +159,7 @@ window.atmosTarot = [
     keywords: { upright: ["илюзия", "страх", "подсъзнание"], reversed: ["освобождение", "истина", "яснота"] },
     upright: "Илюзии и страхове изплуват от подсъзнанието. Не вярвай на всичко, което виждаш.",
     reversed: "Мъглата се вдига. Истината излиза наяве и страховете се разсейват.",
+    tone: [-1, 1],
     filename: "major_18.png", override: "https://i.imgur.com/HqmbElW.jpeg" },
 
   { id: "major_19", arcana: "major", number: 19, suit: null,
@@ -148,6 +167,7 @@ window.atmosTarot = [
     keywords: { upright: ["радост", "успех", "жизненост"], reversed: ["временна тъга", "его", "прекален оптимизъм"] },
     upright: "Радост, успех и жизненост. Всичко цъфти около теб.",
     reversed: "Временна тъга или прекален оптимизъм. Слънцето пак ще изгрее.",
+    tone: [1, -1],
     filename: "major_19.png", override: "https://i.imgur.com/c1QpmOv.jpeg" },
 
   { id: "major_20", arcana: "major", number: 20, suit: null,
@@ -155,6 +175,7 @@ window.atmosTarot = [
     keywords: { upright: ["пробуждане", "прошка", "призив"], reversed: ["самоосъждане", "съмнение", "отказ"] },
     upright: "Вътрешен призив и пробуждане. Време за прошка и ново начало.",
     reversed: "Самоосъждане или отказ да чуеш призива. Прости си и продължи.",
+    tone: [1, -1],
     filename: "major_20.png", override: "https://i.imgur.com/2CGXHhe.jpeg" },
 
   { id: "major_21", arcana: "major", number: 21, suit: null,
@@ -162,6 +183,7 @@ window.atmosTarot = [
     keywords: { upright: ["завършеност", "постижение", "пълнота"], reversed: ["незавършеност", "задържане", "липса на край"] },
     upright: "Постигна пълнота. Един голям цикъл се затваря успешно.",
     reversed: "Нещо остава недовършено. Затвори кръга, преди да започнеш нов.",
+    tone: [1, -1],
     filename: "major_21.png", override: "https://i.imgur.com/7rHBpus.jpeg" },
 
   /* ===================== WANDS / ЖЕЗЛИ ===================== */
@@ -170,6 +192,7 @@ window.atmosTarot = [
     keywords: { upright: ["искра", "вдъхновение", "потенциал"], reversed: ["забавяне", "липса на посока", "апатия"] },
     upright: "Нова искра, вдъхновение и потенциал. Хвани момента.",
     reversed: "Забавяне или липса на посока. Искрата още не е готова да пламне.",
+    tone: [1, -1],
     filename: "wands_01.png", override: "https://i.imgur.com/6q2GWU4.jpeg" },
 
   { id: "wands_02", arcana: "minor", number: 2, suit: "wands",
@@ -177,6 +200,7 @@ window.atmosTarot = [
     keywords: { upright: ["планиране", "решение", "възможности"], reversed: ["страх", "лошо планиране", "колебание"] },
     upright: "Стоиш на прага на ново. Планирай смело и избери посока.",
     reversed: "Страх от неизвестното или лошо планиране. Преосмисли.",
+    tone: [1, -1],
     filename: "wands_02.png", override: "https://i.imgur.com/DZftSUX.jpeg" },
 
   { id: "wands_03", arcana: "minor", number: 3, suit: "wands",
@@ -184,6 +208,7 @@ window.atmosTarot = [
     keywords: { upright: ["разширяване", "визия", "напредък"], reversed: ["пречки", "забавяне", "късогледство"] },
     upright: "Разширяване и напредък. Корабите ти се връщат с товар.",
     reversed: "Пречки или късогледство. Плановете се бавят.",
+    tone: [1, -1],
     filename: "wands_03.png", override: "https://i.imgur.com/YNGzzF2.jpeg" },
 
   { id: "wands_04", arcana: "minor", number: 4, suit: "wands",
@@ -191,6 +216,7 @@ window.atmosTarot = [
     keywords: { upright: ["празник", "хармония", "дом"], reversed: ["нестабилност", "преходност", "напрежение"] },
     upright: "Празник, хармония и уют у дома. Време за радост.",
     reversed: "Нестабилен дом или напрежение. Не всичко е празник.",
+    tone: [1, -1],
     filename: "wands_04.png", override: "https://i.imgur.com/MqjuX4H.jpeg" },
 
   { id: "wands_05", arcana: "minor", number: 5, suit: "wands",
@@ -198,6 +224,7 @@ window.atmosTarot = [
     keywords: { upright: ["конкуренция", "конфликт", "хаос"], reversed: ["избягване", "вътрешна борба", "примирие"] },
     upright: "Конкуренция и конфликт. Бори се за мястото си.",
     reversed: "Избягваш конфликта или водиш вътрешна борба. Намери мир.",
+    tone: [-1, 0],
     filename: "wands_05.png", override: "https://i.imgur.com/KDhVWhj.jpeg" },
 
   { id: "wands_06", arcana: "minor", number: 6, suit: "wands",
@@ -205,6 +232,7 @@ window.atmosTarot = [
     keywords: { upright: ["победа", "признание", "успех"], reversed: ["липса на признание", "повърхностен успех", "его"] },
     upright: "Победа и публично признание. Триумфът е твой.",
     reversed: "Липса на признание или повърхностен успех. Не се главозамайвай.",
+    tone: [1, -1],
     filename: "wands_06.png", override: "https://i.imgur.com/JeNFuJ7.jpeg" },
 
   { id: "wands_07", arcana: "minor", number: 7, suit: "wands",
@@ -212,6 +240,7 @@ window.atmosTarot = [
     keywords: { upright: ["защита", "издръжливост", "предизвикателство"], reversed: ["отказване", "претоварване", "отстъпление"] },
     upright: "Защитавай позицията си. Издръжливостта ще победи.",
     reversed: "Претоварване или отказване. Отстъпи, ако е нужно.",
+    tone: [0, -1],
     filename: "wands_07.png", override: "https://i.imgur.com/NqmvH8K.jpeg" },
 
   { id: "wands_08", arcana: "minor", number: 8, suit: "wands",
@@ -219,6 +248,7 @@ window.atmosTarot = [
     keywords: { upright: ["скорост", "новини", "действие"], reversed: ["забавяне", "разпръсната енергия", "объркване"] },
     upright: "Бързо движение и новини. Нещата се случват светкавично.",
     reversed: "Забавяне или разпръсната енергия. Забави темпото.",
+    tone: [1, -1],
     filename: "wands_08.png", override: "https://i.imgur.com/5vXDDBS.jpeg" },
 
   { id: "wands_09", arcana: "minor", number: 9, suit: "wands",
@@ -226,6 +256,7 @@ window.atmosTarot = [
     keywords: { upright: ["издръжливост", "бдителност", "последна битка"], reversed: ["изтощение", "параноя", "отказ"] },
     upright: "Последна битка преди победата. Издръж още малко.",
     reversed: "Изтощение или параноя. Не се предавай накрая.",
+    tone: [0, -1],
     filename: "wands_09.png", override: "https://i.imgur.com/BC7dyRn.jpeg" },
 
   { id: "wands_10", arcana: "minor", number: 10, suit: "wands",
@@ -233,6 +264,7 @@ window.atmosTarot = [
     keywords: { upright: ["бреме", "отговорност", "труд"], reversed: ["освобождаване", "делегиране", "изгаряне"] },
     upright: "Носиш твърде много. Бремето е тежко, но си близо до края.",
     reversed: "Освободи се от част от товара. Делегирай или изгаряш.",
+    tone: [-1, 0],
     filename: "wands_10.png", override: "https://i.imgur.com/ccT4rL8.jpeg" },
 
   { id: "wands_11", arcana: "minor", number: 11, suit: "wands",
@@ -240,6 +272,7 @@ window.atmosTarot = [
     keywords: { upright: ["откритие", "ентусиазъм", "нови идеи"], reversed: ["лоши новини", "липса на посока", "незрялост"] },
     upright: "Млад ентусиазъм и нови идеи. Светът е пред теб.",
     reversed: "Лоши новини или незрялост. Идеите чакат реализация.",
+    tone: [1, -1],
     filename: "wands_11.png", override: "https://i.imgur.com/nQAxfWp.jpeg" },
 
   { id: "wands_12", arcana: "minor", number: 12, suit: "wands",
@@ -247,6 +280,7 @@ window.atmosTarot = [
     keywords: { upright: ["приключение", "страст", "действие"], reversed: ["импулсивност", "безотговорност", "гняв"] },
     upright: "Страстно приключение и смело действие. Напред!",
     reversed: "Импулсивност или безотговорност. Овладяй огъня.",
+    tone: [1, -1],
     filename: "wands_12.png", override: "https://i.imgur.com/dtbKqvZ.jpeg" },
 
   { id: "wands_13", arcana: "minor", number: 13, suit: "wands",
@@ -254,6 +288,7 @@ window.atmosTarot = [
     keywords: { upright: ["увереност", "решителност", "чар"], reversed: ["ревност", "несигурност", "взискателност"] },
     upright: "Уверена, харизматична и решителна. Ти командваш сцената.",
     reversed: "Ревност или несигурност под маската на увереност.",
+    tone: [1, -1],
     filename: "wands_13.png", override: "https://i.imgur.com/DvjgQel.jpeg" },
 
   { id: "wands_14", arcana: "minor", number: 14, suit: "wands",
@@ -261,6 +296,7 @@ window.atmosTarot = [
     keywords: { upright: ["лидерство", "визия", "предприемачество"], reversed: ["диктатура", "високомерие", "импулсивност"] },
     upright: "Визионер и лидер. Води с пример и страст.",
     reversed: "Диктатура или високомерие. Слушай и другите.",
+    tone: [1, -1],
     filename: "wands_14.png", override: "https://i.imgur.com/qvSgZQj.jpeg" },
 
   /* ===================== CUPS / ЧАШИ ===================== */
@@ -269,6 +305,7 @@ window.atmosTarot = [
     keywords: { upright: ["нова любов", "старт", "интуиция"], reversed: ["потиснати емоции", "блокада", "празнота"] },
     upright: "Нова любов, емоционален старт и отворено сърце.",
     reversed: "Потиснати емоции или блокирано сърце. Позволи си да чувстваш.",
+    tone: [1, -1],
     filename: "cups_01.png", override: "https://i.imgur.com/y9BD497.jpeg" },
 
   { id: "cups_02", arcana: "minor", number: 2, suit: "cups",
@@ -276,6 +313,7 @@ window.atmosTarot = [
     keywords: { upright: ["съюз", "партньорство", "привличане"], reversed: ["раздяла", "дисбаланс", "недоверие"] },
     upright: "Дълбока връзка и взаимност. Двама души, едно сърце.",
     reversed: "Дисбаланс или раздяла. Не всичко е взаимно.",
+    tone: [1, -1],
     filename: "cups_02.png", override: "https://i.imgur.com/zlMn2RC.jpeg" },
 
   { id: "cups_03", arcana: "minor", number: 3, suit: "cups",
@@ -283,6 +321,7 @@ window.atmosTarot = [
     keywords: { upright: ["приятелство", "празненство", "общност"], reversed: ["изолация", "клюки", "прекаляване"] },
     upright: "Приятелство, празненство и общност. Наслади се на компанията.",
     reversed: "Изолация или прекаляване. Не всички приятели са искрени.",
+    tone: [1, -1],
     filename: "cups_03.png", override: "https://i.imgur.com/Wkvwk0a.jpeg" },
 
   { id: "cups_04", arcana: "minor", number: 4, suit: "cups",
@@ -290,6 +329,7 @@ window.atmosTarot = [
     keywords: { upright: ["апатия", "съзерцание", "преоценка"], reversed: ["нов интерес", "осъзнаване", "пробуждане"] },
     upright: "Апатия и недоволство. Не виждаш възможностите пред теб.",
     reversed: "Нов интерес и осъзнаване. Отваряш очи.",
+    tone: [-1, 1],
     filename: "cups_04.png", override: "https://i.imgur.com/DaeWWpY.jpeg" },
 
   { id: "cups_05", arcana: "minor", number: 5, suit: "cups",
@@ -297,6 +337,7 @@ window.atmosTarot = [
     keywords: { upright: ["загуба", "скръб", "съжаление"], reversed: ["прошка", "приемане", "движение напред"] },
     upright: "Скръб и съжаление за загубеното. Но не всичко е изгубено.",
     reversed: "Прошка и приемане. Време е да продължиш напред.",
+    tone: [-1, 1],
     filename: "cups_05.png", override: "https://i.imgur.com/EUxCdWM.jpeg" },
 
   { id: "cups_06", arcana: "minor", number: 6, suit: "cups",
@@ -304,6 +345,7 @@ window.atmosTarot = [
     keywords: { upright: ["носталгия", "невинност", "спомени"], reversed: ["застой в миналото", "отказ от растеж", "носталгия"] },
     upright: "Сладки спомени и невинност. Миналото те вика.",
     reversed: "Застой в миналото. Време е да растеш.",
+    tone: [1, -1],
     filename: "cups_06.png", override: "https://i.imgur.com/YEtcfRq.jpeg" },
 
   { id: "cups_07", arcana: "minor", number: 7, suit: "cups",
@@ -311,6 +353,7 @@ window.atmosTarot = [
     keywords: { upright: ["илюзии", "избори", "мечти"], reversed: ["яснота", "реализъм", "решение"] },
     upright: "Илюзии и много възможности. Внимавай какво си пожелаваш.",
     reversed: "Яснота и реализъм. Избираш и действаш.",
+    tone: [0, 1],
     filename: "cups_07.png", override: "https://i.imgur.com/X1hV66i.jpeg" },
 
   { id: "cups_08", arcana: "minor", number: 8, suit: "cups",
@@ -318,6 +361,7 @@ window.atmosTarot = [
     keywords: { upright: ["отказ", "напускане", "търсене"], reversed: ["страх от промяна", "задържане", "застой"] },
     upright: "Напускаш нещо, което вече не те изпълва. Търсиш смисъл.",
     reversed: "Страх от промяната. Задържаш се в нещо празно.",
+    tone: [0, -1],
     filename: "cups_08.png", override: "https://i.imgur.com/uxJeoJm.jpeg" },
 
   { id: "cups_09", arcana: "minor", number: 9, suit: "cups",
@@ -325,6 +369,7 @@ window.atmosTarot = [
     keywords: { upright: ["удовлетворение", "желания", "късмет"], reversed: ["неудовлетвореност", "повърхност", "алчност"] },
     upright: "Удовлетворение и изпълнени желания. Наслаждавай се.",
     reversed: "Неудовлетвореност или повърхностни удоволствия.",
+    tone: [1, -1],
     filename: "cups_09.png", override: "https://i.imgur.com/olNr5rf.jpeg" },
 
   { id: "cups_10", arcana: "minor", number: 10, suit: "cups",
@@ -332,6 +377,7 @@ window.atmosTarot = [
     keywords: { upright: ["хармония", "семейство", "пълнота"], reversed: ["дисхармония", "разбито семейство", "разочарование"] },
     upright: "Пълна емоционална хармония. Семейство и дълготрайна радост.",
     reversed: "Дисхармония или разбито семейство. Не всичко е перфектно.",
+    tone: [1, -1],
     filename: "cups_10.png", override: "https://i.imgur.com/mc8w4NE.jpeg" },
 
   { id: "cups_11", arcana: "minor", number: 11, suit: "cups",
@@ -339,13 +385,15 @@ window.atmosTarot = [
     keywords: { upright: ["творчество", "интуиция", "мечтател"], reversed: ["незрялост", "измама", "капризност"] },
     upright: "Творчески и интуитивен. Слушай сърцето си.",
     reversed: "Емоционална незрялост или измама. Расти.",
+    tone: [1, -1],
     filename: "cups_11.png", override: "https://i.imgur.com/78NjdlI.jpeg" },
 
   { id: "cups_12", arcana: "minor", number: 12, suit: "cups",
     name: "Рицар чаши", nameEn: "Knight of Cups", symbol: "💧",
     keywords: { upright: ["романтика", "чар", "предложение"], reversed: ["нереалистичност", "ревност", "мечтател"] },
-    upright: "Романтичен и чародей. Предложение или сърдечно послание.",
+    upright: "Романтичен и чаровен. Предложение или сърдечно послание.",
     reversed: "Нереалистичност или ревност. Мечтите не са реалност.",
+    tone: [1, -1],
     filename: "cups_12.png", override: "https://i.imgur.com/BpQ7HjY.jpeg" },
 
   { id: "cups_13", arcana: "minor", number: 13, suit: "cups",
@@ -353,6 +401,7 @@ window.atmosTarot = [
     keywords: { upright: ["състрадание", "интуиция", "емоционалност"], reversed: ["нестабилност", "зависимост", "мъченичество"] },
     upright: "Състрадателна и интуитивна. Сърцето води ума.",
     reversed: "Емоционална нестабилност или зависимост. Върни баланса.",
+    tone: [1, -1],
     filename: "cups_13.png", override: "https://i.imgur.com/LIWpcn2.jpeg" },
 
   { id: "cups_14", arcana: "minor", number: 14, suit: "cups",
@@ -360,6 +409,7 @@ window.atmosTarot = [
     keywords: { upright: ["баланс", "мъдрост", "дипломация"], reversed: ["манипулация", "потискане", "емоционален шантаж"] },
     upright: "Емоционален баланс и мъдрост. Управляваш чувствата си.",
     reversed: "Манипулация или емоционално потискане. Внимавай.",
+    tone: [1, -1],
     filename: "cups_14.png", override: "https://i.imgur.com/ctAB85a.jpeg" },
 
   /* ===================== SWORDS / МЕЧОВЕ ===================== */
@@ -368,6 +418,7 @@ window.atmosTarot = [
     keywords: { upright: ["яснота", "истина", "пробив"], reversed: ["объркване", "дезинформация", "хаос"] },
     upright: "Пробив на яснотата. Истината реже като меч.",
     reversed: "Объркване или дезинформация. Не вярвай сляпо.",
+    tone: [1, -1],
     filename: "swords_01.png", override: "https://i.imgur.com/0aBwvla.jpeg" },
 
   { id: "swords_02", arcana: "minor", number: 2, suit: "swords",
@@ -375,6 +426,7 @@ window.atmosTarot = [
     keywords: { upright: ["трудно решение", "равновесие", "избягване"], reversed: ["преодоляване", "решение", "яснота"] },
     upright: "Трудно решение и вътрешно равновесие. Избягваш избора.",
     reversed: "Преодоляваш нерешителността. Изборът е направен.",
+    tone: [0, 1],
     filename: "swords_02.png", override: "https://i.imgur.com/7URpg8h.jpeg" },
 
   { id: "swords_03", arcana: "minor", number: 3, suit: "swords",
@@ -382,6 +434,7 @@ window.atmosTarot = [
     keywords: { upright: ["сърдечна болка", "предателство", "скръб"], reversed: ["възстановяване", "прошка", "лечение"] },
     upright: "Сърдечна болка и предателство. Боли, но ще мине.",
     reversed: "Възстановяване и прошка. Раната заздравява.",
+    tone: [-1, 1],
     filename: "swords_03.png", override: "https://i.imgur.com/Rg88miM.jpeg" },
 
   { id: "swords_04", arcana: "minor", number: 4, suit: "swords",
@@ -389,6 +442,7 @@ window.atmosTarot = [
     keywords: { upright: ["почивка", "възстановяване", "съзерцание"], reversed: ["изтощение", "безпокойство", "изгаряне"] },
     upright: "Почивка и възстановяване. Умът има нужда от тишина.",
     reversed: "Изтощение или безпокойство. Не можеш да избягаш от себе си.",
+    tone: [0, -1],
     filename: "swords_04.png", override: "https://i.imgur.com/k6qUo9a.jpeg" },
 
   { id: "swords_05", arcana: "minor", number: 5, suit: "swords",
@@ -396,6 +450,7 @@ window.atmosTarot = [
     keywords: { upright: ["конфликт", "загуба", "его"], reversed: ["помирение", "край на конфликт", "прошка"] },
     upright: "Конфликт, който не си струва. Победата има цена.",
     reversed: "Помирение или край на конфликта. Пусни егото.",
+    tone: [-1, 1],
     filename: "swords_05.png", override: "https://i.imgur.com/Nqd4xrd.jpeg" },
 
   { id: "swords_06", arcana: "minor", number: 6, suit: "swords",
@@ -403,6 +458,7 @@ window.atmosTarot = [
     keywords: { upright: ["преход", "движение", "спокойствие"], reversed: ["застой", "непреодолимо минало", "съпротива"] },
     upright: "Преход към по-спокойни води. Оставяш бурята зад себе си.",
     reversed: "Застой или непреодолимо минало. Все още не си тръгнал.",
+    tone: [1, -1],
     filename: "swords_06.png", override: "https://i.imgur.com/0ir71PL.jpeg" },
 
   { id: "swords_07", arcana: "minor", number: 7, suit: "swords",
@@ -410,6 +466,7 @@ window.atmosTarot = [
     keywords: { upright: ["измама", "стратегия", "потайност"], reversed: ["разкритие", "завръщане", "честност"] },
     upright: "Измама или стратегическо отстъпление. Някой не играе честно.",
     reversed: "Разкритие или завръщане. Истината излиза наяве.",
+    tone: [-1, 1],
     filename: "swords_07.png", override: "https://i.imgur.com/1mH5LHq.jpeg" },
 
   { id: "swords_08", arcana: "minor", number: 8, suit: "swords",
@@ -417,6 +474,7 @@ window.atmosTarot = [
     keywords: { upright: ["ограничение", "безсилие", "самозатвор"], reversed: ["освобождение", "нов поглед", "свобода"] },
     upright: "Чувстваш се в капан, но връзките са в ума ти.",
     reversed: "Освобождаваш се. Виждаш, че вратите никога не са били заключени.",
+    tone: [-1, 1],
     filename: "swords_08.png", override: "https://i.imgur.com/lroBTl2.jpeg" },
 
   { id: "swords_09", arcana: "minor", number: 9, suit: "swords",
@@ -424,6 +482,7 @@ window.atmosTarot = [
     keywords: { upright: ["кошмари", "безпокойство", "страх"], reversed: ["надежда", "помощ", "преодоляване"] },
     upright: "Безсъние и кошмари. Страхът е по-голям в главата ти.",
     reversed: "Надежда и помощ. Кошмарът свършва.",
+    tone: [-1, 1],
     filename: "swords_09.png", override: "https://i.imgur.com/Xk9sRDf.jpeg" },
 
   { id: "swords_10", arcana: "minor", number: 10, suit: "swords",
@@ -431,6 +490,7 @@ window.atmosTarot = [
     keywords: { upright: ["край", "предателство", "болка"], reversed: ["възстановяване", "край на страданието", "изгрев"] },
     upright: "Край и предателство. Но след дъното има само нагоре.",
     reversed: "Възстановяване. Слънцето изгрява след най-тъмната нощ.",
+    tone: [-1, 1],
     filename: "swords_10.png", override: "https://i.imgur.com/DevON0c.jpeg" },
 
   { id: "swords_11", arcana: "minor", number: 11, suit: "swords",
@@ -438,6 +498,7 @@ window.atmosTarot = [
     keywords: { upright: ["любопитство", "бдителност", "нови идеи"], reversed: ["клюки", "разсеяност", "незрялост"] },
     upright: "Любопитен и наблюдателен. Задавай въпроси.",
     reversed: "Клюки или разсеяност. Внимавай какво говориш.",
+    tone: [1, -1],
     filename: "swords_11.png", override: "https://i.imgur.com/X547Wz5.jpeg" },
 
   { id: "swords_12", arcana: "minor", number: 12, suit: "swords",
@@ -445,6 +506,7 @@ window.atmosTarot = [
     keywords: { upright: ["амбиция", "бързина", "прямота"], reversed: ["агресия", "безразсъдство", "нетърпение"] },
     upright: "Амбициозен и бърз. Действай решително.",
     reversed: "Агресия или безразсъдство. Забави малко.",
+    tone: [1, -1],
     filename: "swords_12.png", override: "https://i.imgur.com/1Lo94IA.jpeg" },
 
   { id: "swords_13", arcana: "minor", number: 13, suit: "swords",
@@ -452,6 +514,7 @@ window.atmosTarot = [
     keywords: { upright: ["независимост", "яснота", "честност"], reversed: ["студенина", "горчивина", "критичност"] },
     upright: "Независима и честна. Истината преди всичко.",
     reversed: "Студенина или горчивина. Не позволявай на болката да те втвърди.",
+    tone: [1, -1],
     filename: "swords_13.png", override: "https://i.imgur.com/yE9wVe2.jpeg" },
 
   { id: "swords_14", arcana: "minor", number: 14, suit: "swords",
@@ -459,6 +522,7 @@ window.atmosTarot = [
     keywords: { upright: ["интелект", "авторитет", "истина"], reversed: ["тирания", "манипулация", "злоупотреба"] },
     upright: "Интелектуален авторитет. Логиката води.",
     reversed: "Тирания или манипулация. Властта покварява.",
+    tone: [1, -1],
     filename: "swords_14.png", override: "https://i.imgur.com/K5WSq7l.jpeg" },
 
   /* ===================== PENTACLES / ПЕНТАКЛИ ===================== */
@@ -467,6 +531,7 @@ window.atmosTarot = [
     keywords: { upright: ["възможност", "просперитет", "семе"], reversed: ["пропусната възможност", "лошо планиране", "загуба"] },
     upright: "Нова финансова възможност. Посей семето сега.",
     reversed: "Пропусната възможност или лошо планиране.",
+    tone: [1, -1],
     filename: "pentacles_01.png", override: "https://i.imgur.com/5OSqjwm.jpeg" },
 
   { id: "pentacles_02", arcana: "minor", number: 2, suit: "pentacles",
@@ -474,6 +539,7 @@ window.atmosTarot = [
     keywords: { upright: ["баланс", "адаптация", "управление"], reversed: ["дисбаланс", "претоварване", "хаос"] },
     upright: "Жонглираш с много неща. Пази баланс.",
     reversed: "Дисбаланс или претоварване. Изпуснеш ли една топка, всичко пада.",
+    tone: [0, -1],
     filename: "pentacles_02.png", override: "https://i.imgur.com/IiZFvA6.jpeg" },
 
   { id: "pentacles_03", arcana: "minor", number: 3, suit: "pentacles",
@@ -481,13 +547,15 @@ window.atmosTarot = [
     keywords: { upright: ["сътрудничество", "умение", "признание"], reversed: ["липса на екип", "посредственост", "разногласие"] },
     upright: "Сътрудничество и признание за уменията. Работи в екип.",
     reversed: "Липса на екипност или посредственост. Не се разбирате.",
+    tone: [1, -1],
     filename: "pentacles_03.png", override: "https://i.imgur.com/ucdGe65.jpeg" },
 
   { id: "pentacles_04", arcana: "minor", number: 4, suit: "pentacles",
     name: "Четворка пентакли", nameEn: "Four of Pentacles", symbol: "🪙",
-    keywords: { upright: ["сигурност", "контрол", "запазване"], reversed: ["алчност", "страх от загуба", "отпускане"] },
+    keywords: { upright: ["сигурност", "контрол", "запазване"], reversed: ["алчност", "страх от загуба", "стиснатост"] },
     upright: "Сигурност и контрол. Дръж здраво, но не задушавай.",
     reversed: "Алчност или страх от загуба. Пусни малко.",
+    tone: [0, -1],
     filename: "pentacles_04.png", override: "https://i.imgur.com/wAAHcK1.jpeg" },
 
   { id: "pentacles_05", arcana: "minor", number: 5, suit: "pentacles",
@@ -495,6 +563,7 @@ window.atmosTarot = [
     keywords: { upright: ["трудности", "изолация", "бедност"], reversed: ["възстановяване", "помощ", "подобрение"] },
     upright: "Финансови трудности и изолация. Помощта е по-близо, отколкото мислиш.",
     reversed: "Възстановяване и помощ. Излизаш от кризата.",
+    tone: [-1, 1],
     filename: "pentacles_05.png", override: "https://i.imgur.com/q4VpEHj.jpeg" },
 
   { id: "pentacles_06", arcana: "minor", number: 6, suit: "pentacles",
@@ -502,6 +571,7 @@ window.atmosTarot = [
     keywords: { upright: ["щедрост", "даване", "получаване"], reversed: ["дългове", "едностранна помощ", "злоупотреба"] },
     upright: "Щедрост и баланс между даване и получаване.",
     reversed: "Дългове или едностранна помощ. Не се оставяй да те използват.",
+    tone: [1, -1],
     filename: "pentacles_06.png", override: "https://i.imgur.com/pSOvpy2.jpeg" },
 
   { id: "pentacles_07", arcana: "minor", number: 7, suit: "pentacles",
@@ -509,6 +579,7 @@ window.atmosTarot = [
     keywords: { upright: ["търпение", "инвестиция", "визия"], reversed: ["нетърпение", "лоша инвестиция", "съмнение"] },
     upright: "Търпение и дългосрочна визия. Реколтата идва.",
     reversed: "Нетърпение или лоша инвестиция. Преоцени.",
+    tone: [1, -1],
     filename: "pentacles_07.png", override: "https://i.imgur.com/8rRWtDY.jpeg" },
 
   { id: "pentacles_08", arcana: "minor", number: 8, suit: "pentacles",
@@ -516,13 +587,15 @@ window.atmosTarot = [
     keywords: { upright: ["усърдие", "умение", "посвещение"], reversed: ["перфекционизъм", "скука", "застой"] },
     upright: "Усърдие и майсторство. Работата се отплаща.",
     reversed: "Перфекционизъм или скука. Не се вманиачавай.",
+    tone: [1, -1],
     filename: "pentacles_08.png", override: "https://i.imgur.com/FBW6ybK.jpeg" },
 
   { id: "pentacles_09", arcana: "minor", number: 9, suit: "pentacles",
     name: "Деветка пентакли", nameEn: "Nine of Pentacles", symbol: "🪙",
     keywords: { upright: ["независимост", "лукс", "самодостатъчност"], reversed: ["зависимост", "финансови проблеми", "несигурност"] },
-    upright: "Независимост и луксове. Наслаждавай се на плодовете на труда си.",
+    upright: "Независимост и лукс. Наслаждавай се на плодовете на труда си.",
     reversed: "Зависимост или финансови проблеми. Не си толкова свободен.",
+    tone: [1, -1],
     filename: "pentacles_09.png", override: "https://i.imgur.com/ukLPhLN.jpeg" },
 
   { id: "pentacles_10", arcana: "minor", number: 10, suit: "pentacles",
@@ -530,6 +603,7 @@ window.atmosTarot = [
     keywords: { upright: ["богатство", "наследство", "успех"], reversed: ["финансови загуби", "семейни спорове", "нестабилност"] },
     upright: "Богатство и наследство. Дългосрочна сигурност за рода.",
     reversed: "Финансови загуби или семейни спорове. Имуществото се разпада.",
+    tone: [1, -1],
     filename: "pentacles_10.png", override: "https://i.imgur.com/ImdigHK.jpeg" },
 
   { id: "pentacles_11", arcana: "minor", number: 11, suit: "pentacles",
@@ -537,6 +611,7 @@ window.atmosTarot = [
     keywords: { upright: ["възможност", "учене", "начало"], reversed: ["прокрастинация", "липса на фокус", "застой"] },
     upright: "Възможност за учене и ново начинание. Направи първата стъпка.",
     reversed: "Прокрастинация или липса на фокус. Спри да отлагаш.",
+    tone: [1, -1],
     filename: "pentacles_11.png", override: "https://i.imgur.com/QojbnRl.jpeg" },
 
   { id: "pentacles_12", arcana: "minor", number: 12, suit: "pentacles",
@@ -544,6 +619,7 @@ window.atmosTarot = [
     keywords: { upright: ["трудолюбие", "надеждност", "рутина"], reversed: ["мързел", "застой", "скучнота"] },
     upright: "Трудолюбив и надежден. Постоянството побеждава.",
     reversed: "Мързел или застой. Раздвижи се.",
+    tone: [1, -1],
     filename: "pentacles_12.png", override: "https://i.imgur.com/NArHwc8.jpeg" },
 
   { id: "pentacles_13", arcana: "minor", number: 13, suit: "pentacles",
@@ -551,6 +627,7 @@ window.atmosTarot = [
     keywords: { upright: ["практичност", "уют", "грижа"], reversed: ["претоварване", "пренебрегване", "зависимост"] },
     upright: "Практична и грижовна. Домът и хората около теб цъфтят.",
     reversed: "Претоварване или пренебрегване на себе си. Грижи се и за себе си.",
+    tone: [1, -1],
     filename: "pentacles_13.png", override: "https://i.imgur.com/VeY71yG.jpeg" },
 
   { id: "pentacles_14", arcana: "minor", number: 14, suit: "pentacles",
@@ -558,6 +635,7 @@ window.atmosTarot = [
     keywords: { upright: ["богатство", "бизнес", "стабилност"], reversed: ["алчност", "корупция", "материализъм"] },
     upright: "Богатство и бизнес успех. Стабилен и щедър лидер.",
     reversed: "Алчност или корупция. Парите са станали господар.",
+    tone: [1, -1],
     filename: "pentacles_14.png", override: "https://i.imgur.com/GVQI23r.jpeg" }
 ];
 
@@ -571,3 +649,61 @@ window.getTarotImageUrl = function(card) {
   if (!base) return null;
   return base.endsWith("/") ? base + card.filename : base + "/" + card.filename;
 };
+
+/* =========================================================
+   КОМБИНАЦИИ: [карта A, карта B, посока A+B (u=права, r=обърната, *=без значение), текст]
+   Подредбата е и приоритет – показват се най-много 2.
+========================================================= */
+
+window.atmosTarotCombos = [
+  ["major_18", "major_03", "uu", "Възможно е нещо да зрее скрито, включително бременност."],
+  ["major_02", "major_03", "uu", "Нещо ново расте тихо; възможна е новина, свързана с дете или творчески плод."],
+  ["major_03", "cups_01", "uu", "Силен знак за плодородие – чувство или начинание, което се ражда."],
+  ["major_03", "cups_11", "uu", "Възможна радостна новина, свързана с дете или нова идея."],
+  ["major_00", "major_19", "uu", "Радостно ново начало – скокът изглежда благословен."],
+  ["major_00", "major_19", "rr", "Прекаленият оптимизъм може да те подведе към прибързана стъпка."],
+  ["major_16", "major_17", "uu", "След разтърсването идва надежда и изцеление."],
+  ["major_13", "major_19", "uu", "Краят на нещо старо отваря път към много по-светъл период."],
+  ["major_13", "major_10", "uu", "Голям обрат: един цикъл приключва окончателно."],
+  ["major_13", "major_16", "uu", "Дълбока и бърза промяна; старата опора вероятно няма да се запази."],
+  ["major_16", "major_15", "uu", "Зависимост или нездрава обвързаност може да се разпадне рязко."],
+  ["major_15", "major_06", "uu", "Силно привличане, в което има и зависимост – гледай трезво."],
+  ["major_15", "cups_02", "uu", "Връзка с много страст, но и възможна ревност или контрол."],
+  ["major_06", "cups_02", "uu", "Много силен знак за взаимна и дълбока връзка."],
+  ["major_06", "cups_10", "uu", "Любов, която може да прерасне в трайно семейно щастие."],
+  ["major_06", "major_05", "uu", "Възможно е обвързване, годеж или брак."],
+  ["cups_02", "cups_10", "uu", "Партньорството има основа за общ дом."],
+  ["major_05", "wands_04", "uu", "Предстои повод за празник или официален съюз."],
+  ["major_06", "swords_03", "uu", "Възможно наранено доверие или трудна истина в любовта."],
+  ["cups_02", "swords_03", "uu", "Близка връзка преминава през болка; нужен е честен разговор."],
+  ["major_09", "cups_08", "uu", "Време е да се отдръпнеш и да потърсиш по-дълбок смисъл."],
+  ["major_07", "wands_06", "uu", "Много силен знак за победа и признание."],
+  ["major_19", "wands_06", "uu", "Успехът ти вероятно ще бъде видян и оценен."],
+  ["major_21", "wands_06", "uu", "Голяма цел се увенчава с признание."],
+  ["major_21", "major_00", "uu", "Един кръг се затваря и веднага започва нов."],
+  ["major_21", "wands_08", "uu", "Възможно е пътуване или бърза развръзка надалеч."],
+  ["wands_03", "wands_08", "uu", "Очаквай движение и новини, често отдалеч."],
+  ["major_10", "pentacles_01", "uu", "Щастлив шанс за пари или работа."],
+  ["major_01", "pentacles_01", "uu", "Имаш умението да превърнеш възможността в реален доход."],
+  ["major_03", "pentacles_10", "uu", "Изобилие и сигурност за семейството."],
+  ["major_04", "pentacles_14", "uu", "Стабилност и власт в деловите дела."],
+  ["pentacles_01", "pentacles_08", "uu", "Постоянният труд отваря нов доход."],
+  ["pentacles_03", "pentacles_08", "uu", "Уменията ти растат и вероятно ще бъдат забелязани."],
+  ["pentacles_05", "major_17", "uu", "Трудността е временна – идва помощ и надежда."],
+  ["pentacles_05", "major_16", "uu", "Възможен финансов удар; пази резерв и не рискувай."],
+  ["major_15", "pentacles_04", "uu", "Страхът за пари или вещи те държи вързан."],
+  ["major_11", "swords_01", "uu", "Истината излиза наяве и решението идва ясно."],
+  ["major_11", "swords_14", "uu", "Възможен е въпрос с договор, институция или право."],
+  ["major_18", "swords_07", "uu", "Не всичко ти се казва; провери, преди да вярваш."],
+  ["major_02", "swords_07", "uu", "Интуицията ти усеща нещо скрито – заслушай се."],
+  ["major_18", "swords_09", "uu", "Тревогата вероятно е по-голяма от реалната заплаха."],
+  ["swords_09", "major_19", "uu", "Притеснението отстъпва пред по-ясни и светли дни."],
+  ["swords_10", "major_17", "uu", "Най-трудното е зад теб; започва възстановяване."],
+  ["swords_10", "major_19", "uu", "След дъното идва осезаемо облекчение."],
+  ["swords_04", "major_09", "uu", "Нужни са ти тишина и почивка, преди да решаваш."],
+  ["swords_05", "wands_05", "uu", "Напрежението може да ескалира; избери битките си."],
+  ["wands_10", "swords_04", "uu", "Натрупана умора – отдихът не е лукс."],
+  ["major_20", "cups_06", "uu", "Възможно е човек или тема от миналото да се върне."],
+  ["major_14", "cups_14", "uu", "Спокойствието и мярката са силната ти карта."],
+  ["major_08", "wands_09", "uu", "Имаш сили да издържиш до край."]
+];

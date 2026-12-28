@@ -125,56 +125,161 @@ function getCardLayout(count) {
 }
 
 /* =========================================================
-   ОБОБЩЕНИЕ (работи с произволен брой карти)
+   ОБОБЩЕНИЕ: тон по позиции, разказ, комбинации, модели, съвет
 ========================================================= */
 
-function generateReadingSummary(cards) {
-  const n = cards.length;
-  if (n === 0) return "";
+const TAROT_WEIGHTS = {
+  default: [0.7, 1, 1.5],
+  love:    [1, 1, 1.5],
+  cross:   [1, 1, 1, 0.5],
+  five:    [1, 0.7, 0.7, 0.7, 2]
+};
 
-  const upright = cards.filter(c => !c.isReversed).length;
-  const ratio = upright / n;
+const TAROT_ADVICE = {
+  major:     { 1: "довери се на посоката и направи крачката", 0: "не бързай – остави нещата да узреят", "-1": "не насилвай събитията и преоцени какво държиш" },
+  wands:     { 1: "действай, докато имаш енергия", 0: "пази силите си за важното", "-1": "не прибързвай – първо изясни посоката" },
+  cups:      { 1: "кажи какво чувстваш", 0: "изчакай емоцията да се избистри", "-1": "погрижи се за себе си, преди да даваш още" },
+  swords:    { 1: "говори ясно и решавай с трезва глава", 0: "вземи пауза, преди да решиш", "-1": "не решавай от страх или гняв" },
+  pentacles: { 1: "вложи труд – има смисъл", 0: "пресметни добре и не разпилявай", "-1": "избягвай финансов риск засега" }
+};
+
+const TAROT_NUMBERS = {
+  1: "силни нови начала", 2: "избори и партньорства", 3: "растеж и общи усилия",
+  4: "стабилност, но и застой", 5: "изпитания и напрежение", 6: "помощ и възстановяване",
+  7: "преоценка и търпение", 8: "движение и усърдие", 9: "близост до финала", 10: "приключване на цикъл"
+};
+
+function tarotTone(c) {
+  return c.tone ? c.tone[c.isReversed ? 1 : 0] : 0;
+}
+
+function tarotKeyword(c) {
+  return c.keywords[c.isReversed ? "reversed" : "upright"][0];
+}
+
+function tarotOverall(cards, spreadKey) {
+  if (spreadKey === "cross") {
+    const a = tarotTone(cards[1]), b = tarotTone(cards[2]);
+    if (a > b) return "Път А изглежда по-лек от Път Б.";
+    if (b > a) return "Път Б изглежда по-лек от Път А.";
+    if (a > 0) return "И двата пътя изглеждат благоприятни – избери по сърце.";
+    if (a < 0) return "И двата пътя носят трудности – не е нужно да бързаш с избора.";
+    return "Никой от двата пътя няма ясно предимство засега.";
+  }
+  const w = TAROT_WEIGHTS[spreadKey] || [];
+  let sum = 0, total = 0;
+  cards.forEach((c, i) => { const k = w[i] || 1; sum += tarotTone(c) * k; total += k; });
+  const s = sum / total;
+  if (s >= 0.55) return "Картите са много благоприятни.";
+  if (s >= 0.15) return "Картите са по-скоро благоприятни, с едно наум.";
+  if (s > -0.15) return "Картите са смесени – много зависи как ще подходиш.";
+  if (s > -0.55) return "Картите искат внимание – има спънки по пътя.";
+  return "Периодът изглежда тежък, но не е присъда – дай си време.";
+}
+
+function tarotStory(cards, spreadKey) {
+  const k = cards.map(c => `„${tarotKeyword(c)}“`);
+  if (spreadKey === "love") return `При теб водещо е ${k[0]}, при партньора – ${k[1]}, а връзката минава през ${k[2]}.`;
+  if (spreadKey === "cross") return `Сега темата ти е ${k[0]}. Път А води към ${k[1]}, а Път Б – към ${k[2]}.`;
+  if (spreadKey === "five") return `В основата стои ${k[0]}, предизвикателството е свързано с ${k[1]}, помага ${k[2]}, действието минава през ${k[3]}, а изходът сочи ${k[4]}.`;
+  return `Тръгваш от ${k[0]}, сега си в ${k[1]}, а посоката е към ${k[2]}.`;
+}
+
+function tarotCombos(cards) {
+  const list = window.atmosTarotCombos || [];
+  const byId = {};
+  cards.forEach(c => { byId[c.id] = c; });
+  const fits = (c, o) => o === "*" || (o === "r") === c.isReversed;
+  return list
+    .filter(([a, b, o]) => byId[a] && byId[b] && fits(byId[a], o[0]) && fits(byId[b], o[1] || o[0]))
+    .slice(0, 2)
+    .map(x => x[3]);
+}
+
+function tarotPatterns(cards) {
+  const n = cards.length;
+  const minors = cards.filter(c => c.arcana === "minor");
+  const out = [];
+
+  if (n - minors.length >= Math.floor(n / 2) + 1) {
+    out.push("Много старши аркани – темата е голяма и не зависи само от теб.");
+  }
+
+  const nums = {};
+  minors.forEach(c => { if (c.number <= 10) nums[c.number] = (nums[c.number] || 0) + 1; });
+  const rep = Object.keys(nums).filter(x => nums[x] >= 2).sort((a, b) => nums[b] - nums[a])[0];
+  if (rep) out.push(`Повтарящо се число ${rep === "1" ? "(аса)" : rep} – ${TAROT_NUMBERS[rep]}.`);
+
+  if (minors.filter(c => c.number >= 11).length >= 2) {
+    out.push("Няколко дворцови карти – вероятно в ситуацията участват и други хора.");
+  }
 
   const suits = {};
-  let majorCount = 0;
-  cards.forEach(c => {
-    if (c.arcana === "major") majorCount++;
-    else suits[c.suit] = (suits[c.suit] || 0) + 1;
-  });
-
-  const dominantSuit = Object.keys(suits).reduce(
-    (a, b) => (suits[a] || 0) > (suits[b] || 0) ? a : b,
-    ""
-  );
-
-  const suitLabels = {
-    wands: "действие, енергия и страст",
-    cups: "емоции, взаимоотношения и интуиция",
-    swords: "мисли, комуникация и предизвикателства",
-    pentacles: "материя, работа и финанси"
+  minors.forEach(c => { suits[c.suit] = (suits[c.suit] || 0) + 1; });
+  const sorted = Object.entries(suits).sort((a, b) => b[1] - a[1]);
+  const need = n >= 4 ? 3 : 2;
+  const themes = {
+    wands: "действието и енергията", cups: "чувствата и отношенията",
+    swords: "мислите и напрежението", pentacles: "работата и парите"
   };
+  if (sorted[0] && sorted[0][1] >= need && (!sorted[1] || sorted[1][1] < sorted[0][1])) {
+    out.push(`Основната тема са ${themes[sorted[0][0]]}.`);
+  }
 
-  let summary = "";
+  if (n === 5) {
+    const missing = Object.keys(themes).filter(s => !suits[s]);
+    const lack = {
+      wands: "Липсват жезли – засега енергията за действие е слаба.",
+      cups: "Липсват чаши – решава се повече с глава, отколкото със сърце.",
+      swords: "Липсват мечове – малко яснота и разговори по темата.",
+      pentacles: "Липсват пентакли – практичната страна още не е на дневен ред."
+    };
+    if (missing.length === 1) out.push(lack[missing[0]]);
+  }
 
-  if (ratio >= 0.8) {
-    summary += "Много силно положително четене — почти всички карти са в права позиция. Вселената ти дава зелена светлина. ";
-  } else if (ratio >= 0.6) {
-    summary += "Като цяло положително четене. Има леки предупреждения, но посоката е добра. ";
-  } else if (ratio >= 0.4) {
-    summary += "Смесено четене. Силите са в баланс — важно е как ще подходиш. ";
-  } else if (ratio >= 0.2) {
-    summary += "Предизвикателно четене. Повечето карти са обърнати — има блокажи, изискващи внимание. ";
+  return out.slice(0, 2);
+}
+
+function tarotTopic(cards, question) {
+  const q = (question || "").toLowerCase();
+  const has = stems => new RegExp(`(^|[^а-я])(${stems})`).test(q);
+  let label, match;
+
+  if (has("любов|връзка|гадже|партньор|брак|чувства|влюб")) {
+    label = "любовта";
+    match = c => c.suit === "cups" || c.id === "major_06";
+  } else if (has("пари($|[^а-я])|парите|финанс|заплат|дълг($|[^а-я])|дългове|кредит|доход")) {
+    label = "парите";
+    match = c => c.suit === "pentacles";
+  } else if (has("работа|работата|кариер|шеф|проект|бизнес|изпит")) {
+    label = "работата";
+    match = c => c.suit === "pentacles" || c.suit === "wands";
   } else {
-    summary += "Трудно четене. Почти всички карти са обърнати — време е за пауза и преоценка. ";
+    return "";
   }
 
-  if (majorCount >= Math.ceil(n / 2)) {
-    summary += "Темата е съдбовна — предстоят важни промени, които не зависят само от теб.";
-  } else if (dominantSuit && suits[dominantSuit] >= 2) {
-    summary += `Основната тема е свързана с ${suitLabels[dominantSuit]}.`;
-  }
+  const c = cards.find(match);
+  if (!c) return `За ${label} няма пряка карта – отговорът минава през други неща.`;
+  return `За ${label} най-пряко говори ${c.name}: „${tarotKeyword(c)}“.`;
+}
 
-  return summary.trim();
+function tarotAdvice(cards, spreadKey) {
+  const idx = spreadKey === "cross" ? 3 : spreadKey === "five" ? 2 : cards.length - 1;
+  const c = cards[idx];
+  const group = c.arcana === "major" ? "major" : c.suit;
+  return `Съвет: ${TAROT_ADVICE[group][tarotTone(c)]}.`;
+}
+
+function generateReadingSummary(cards, spreadKey = "default", question = "") {
+  if (!cards.length) return "";
+  return [
+    tarotOverall(cards, spreadKey),
+    tarotStory(cards, spreadKey),
+    ...tarotCombos(cards),
+    ...tarotPatterns(cards),
+    tarotTopic(cards, question),
+    tarotAdvice(cards, spreadKey)
+  ].filter(Boolean).join(" ");
 }
 
 /* =========================================================
@@ -255,14 +360,16 @@ function tarotRead(cmd) {
   if (question.length > 200) question = question.substring(0, 200) + "...";
 
   const spread = TAROT_SPREADS[spreadKey];
+  // Теглене без повторение в един разклад
+  const deck = (window.atmosTarot || []).slice();
+  if (deck.length < spread.count) return "Грешка: липсват карти в tarot_data.js";
   const cards = [];
   for (let i = 0; i < spread.count; i++) {
-    const c = drawRandomTarotCard();
-    if (!c) return "Грешка: липсват карти в tarot_data.js";
-    cards.push(c);
+    const [c] = deck.splice(Math.floor(Math.random() * deck.length), 1);
+    cards.push(Object.assign({}, c, { isReversed: Math.random() < 0.5 }));
   }
 
-  const summary = generateReadingSummary(cards);
+  const summary = generateReadingSummary(cards, spreadKey, question);
   const dateStr = tarotGetDateStr();
 
   let readingText = `[TAROT READING — ${spread.label}]\nВъпрос: "${question}"\n\n`;
@@ -484,11 +591,17 @@ async function renderTarotReadingCard(reading) {
   yCursor += 40;
 
   ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 24px ${S.fontHead}`;
-  const sLines = wrapTarotText(ctx, reading.summary, canvas.width - 200, 4);
+  // Шрифтът се смалява, докато цялото обобщение се побере над footer-а
+  const room = canvas.height - 145 - yCursor;
+  let sSize = 25, sLines;
+  do {
+    sSize--;
+    ctx.font = `italic ${sSize}px ${S.fontHead}`;
+    sLines = wrapTarotText(ctx, reading.summary, canvas.width - 180);
+  } while (sLines.length * (sSize + 8) > room && sSize > 15);
   sLines.forEach(line => {
     ctx.fillText(line, canvas.width / 2, yCursor);
-    yCursor += 34;
+    yCursor += sSize + 8;
   });
 
   /* FOOTER */
@@ -497,11 +610,11 @@ async function renderTarotReadingCard(reading) {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText(`ATMOS TAROT ENGINE // ${reading.spreadName || 'SPREAD'}`, canvas.width / 2, canvas.height - 90);
+  ctx.fillText(`ATMOS TAROT ENGINE // ${reading.spreadName || 'SPREAD'}`, canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   /* ЕКСПОРТ */
   let imageBase64;
@@ -518,8 +631,11 @@ async function renderTarotReadingCard(reading) {
       type: 'tarot_reading',
       image: imageBase64
     });
-    if (cache.length > 50) cache.shift();
-    localStorage.setItem('fortune_cache', JSON.stringify(cache));
+    while (cache.length > 5) cache.shift();
+    while (cache.length) {
+      try { localStorage.setItem('fortune_cache', JSON.stringify(cache)); break; }
+      catch (e) { cache.shift(); }
+    }
   } catch (e) {}
 
   /* FIREBASE BUFFER */
@@ -715,11 +831,11 @@ async function generateTarotCard() {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS TAROT ENGINE // 78 CARDS", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS TAROT ENGINE // 78 CARDS", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
@@ -732,8 +848,11 @@ async function generateTarotCard() {
       date: dateStr, timestamp: Date.now(), type: 'tarot',
       cardId: card.id, image: imageBase64
     });
-    if (cache.length > 50) cache.shift();
-    localStorage.setItem('fortune_cache', JSON.stringify(cache));
+    while (cache.length > 5) cache.shift();
+    while (cache.length) {
+      try { localStorage.setItem('fortune_cache', JSON.stringify(cache)); break; }
+      catch (e) { cache.shift(); }
+    }
   } catch (e) {}
 
   const activeDb = window.db || (typeof firebase !== "undefined" ? firebase.database() : null);
