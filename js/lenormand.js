@@ -104,92 +104,94 @@ function lenormandWrapText(ctx, text, maxWidth, maxLines) {
 }
 
 /* =========================================================
-   ALGORITHM: КОМБИНАЦИИ ОТ КАРТИ (изречения)
-   Всяка карта има keywords + light/shadow
-   Генерираме изречения по шаблони
+   СГЛОБЯВАНЕ НА ИЗРЕЧЕНИЯ
+   Първата карта дава темата, втората я пояснява.
+   Класическите двойки имат собствен смисъл.
 ========================================================= */
 
-/* Вземаме "първа ключова дума" от карта — за изречение */
-function lenormandPrimaryKeyword(card, useShadow) {
-  if (!card) return "";
-  if (useShadow && card.shadow) {
-    // Първата дума от shadow значението
-    const words = card.shadow.split(",");
-    return words[0].trim().toLowerCase();
-  }
-  if (card.keywords && card.keywords.length > 0) {
-    return card.keywords[0];
-  }
-  return card.name.toLowerCase();
+function lenormandGrammar(card) {
+  return (window.atmosLenormandGrammar || {})[card.id] || {};
 }
 
-/* Генерира изречение от 2 карти */
-function lenormandCombine2(c1, c2, useShadow) {
-  const k1 = lenormandPrimaryKeyword(c1, useShadow);
-  const k2 = lenormandPrimaryKeyword(c2, useShadow);
-
-  const templates = [
-    `${k1} среща ${k2}`,
-    `${k1} води до ${k2}`,
-    `${k2} идва след ${k1}`,
-    `${k1} и ${k2} се преплитат`,
-    `${k1} — а зад нея ${k2}`
-  ];
-  return templates[Math.floor(Math.random() * templates.length)];
+function lenormandClassic(c1, c2) {
+  const hit = (window.atmosLenormandPairs || []).find(([a, b]) =>
+    (a === c1.id && b === c2.id) || (a === c2.id && b === c1.id));
+  return hit ? hit[2] : "";
 }
 
-/* Генерира изречение от 3 карти */
-function lenormandCombine3(c1, c2, c3, useShadow) {
-  const k1 = lenormandPrimaryKeyword(c1, useShadow);
-  const k2 = lenormandPrimaryKeyword(c2, useShadow);
-  const k3 = lenormandPrimaryKeyword(c3, useShadow);
-
-  const templates = [
-    `${k1} води до ${k2}, което завършва с ${k3}`,
-    `${k1} — в центъра ${k2}, резултат: ${k3}`,
-    `Започва с ${k1}, минава през ${k2}, стига до ${k3}`,
-    `${k1} се превръща в ${k2}, а после в ${k3}`,
-    `Тема: ${k1}. Модификатор: ${k2}. Резултат: ${k3}`
-  ];
-  return templates[Math.floor(Math.random() * templates.length)];
+function lenormandCapital(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/* Анализира общата "тежест" на разклада
-   Връща 'light' | 'neutral' | 'shadow' */
-function lenormandOverallMood(cards) {
-  let lightCount = 0;
-  let shadowCount = 0;
-  for (const c of cards) {
-    if (c.category === 'light') lightCount++;
-    else if (c.category === 'shadow') shadowCount++;
-  }
-  if (lightCount > shadowCount) return 'light';
-  if (shadowCount > lightCount) return 'shadow';
-  return 'neutral';
+function lenormandCombine2(c1, c2) {
+  return lenormandClassic(c1, c2) ||
+    `Около ${lenormandGrammar(c1).about}: ${lenormandGrammar(c2).effect}.`;
 }
 
-/* Генерира обобщение за разклад */
+function lenormandCombine3(c1, c2, c3) {
+  const first = lenormandCombine2(c1, c2);
+  const second = lenormandClassic(c2, c3) || `Нататък: ${lenormandGrammar(c3).effect}.`;
+  return `${first} ${second}`;
+}
+
+function lenormandScore(cards, weights) {
+  let sum = 0, total = 0;
+  cards.forEach((c, i) => {
+    const w = (weights && weights[i]) || 1;
+    sum += (lenormandGrammar(c).tone || 0) * w;
+    total += w;
+  });
+  return total ? sum / total : 0;
+}
+
+function lenormandVerdict(score) {
+  if (score >= 0.7) return "Картите са ясно благоприятни.";
+  if (score >= 0.2) return "Картите клонят към добро.";
+  if (score > -0.2) return "Изходът е отворен и зависи от действията ти.";
+  if (score > -0.7) return "Има спънки, които искат внимание.";
+  return "Моментът е труден – дай си време.";
+}
+
+function lenormandTopic(question) {
+  const q = (question || "").toLowerCase();
+  const has = stems => new RegExp(`(^|[^а-я])(${stems})`).test(q);
+  if (has("любов|връзка|гадже|партньор|брак|чувства|влюб")) return { label: "любовта", ids: ["heart", "ring"] };
+  if (has("пари($|[^а-я])|парите|финанс|заплат|дълг($|[^а-я])|дългове|кредит|доход")) return { label: "парите", ids: ["fish", "bear"] };
+  if (has("работа|работата|кариер|шеф|проект|бизнес|изпит")) return { label: "работата", ids: ["anchor", "fox", "moon"] };
+  return null;
+}
+
+/* Обобщение за 3 карти: третата тежи най-много */
 function lenormandGenerateSummary(cards, question) {
-  const mood = lenormandOverallMood(cards);
-  const names = cards.map(c => c.name).join(" + ");
-
-  let moodText = "";
-  if (mood === 'light') {
-    moodText = "Като цяло положително четене — картите сочат към развитие и успех. ";
-  } else if (mood === 'shadow') {
-    moodText = "Предизвикателно четене — картите предупреждават за препятствия или трудности. ";
-  } else {
-    moodText = "Смесено четене — има както положителни, така и предизвикателни елементи. ";
+  const parts = [lenormandVerdict(lenormandScore(cards, [0.7, 1, 1.5]))];
+  const topic = lenormandTopic(question);
+  if (topic) {
+    const c = cards.find(x => topic.ids.includes(x.id));
+    if (c) parts.push(`Въпросът за ${topic.label} е пряко засегнат – ${c.nameBg} е сред картите.`);
   }
+  parts.push(`Съвет: ${lenormandGrammar(cards[2]).advice}.`);
+  return parts.join(" ");
+}
 
-  // Ако има въпрос — споменаваме го
-  if (question && question !== "(без въпрос)") {
-    moodText += `На въпроса „${question}" картите отговарят чрез комбинацията: `;
+function lenormandShuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const k = Math.floor(Math.random() * (i + 1));
+    [a[i], a[k]] = [a[k], a[i]];
   }
+  return a;
+}
 
-  moodText += lenormandCombine3(cards[0], cards[1], cards[2], mood === 'shadow') + ".";
-
-  return moodText;
+/* Текст в картинката: шрифтът се смалява, докато се побере */
+function lenormandFitText(ctx, text, y, maxBottom, startSize, style) {
+  let size = startSize + 1, lines;
+  do {
+    size--;
+    ctx.font = `${style}${size}px ${LENORMAND_STYLE.fontHead}`;
+    lines = lenormandWrapText(ctx, text, ctx.canvas.width - 180);
+  } while (y + lines.length * (size + 9) > maxBottom && size > 15);
+  lines.forEach((line, i) => ctx.fillText(line, ctx.canvas.width / 2, y + i * (size + 9)));
+  return y + lines.length * (size + 9);
 }
 
 /* =========================================================
@@ -485,11 +487,11 @@ async function lenormandRead(question) {
   if (list.length < 3) return "Error: липсват карти.";
 
   // Избираме 3 случайни карти БЕЗ повторение
-  const shuffled = [...list].sort(() => Math.random() - 0.5);
+  const shuffled = lenormandShuffle(list);
   const cards = [shuffled[0], shuffled[1], shuffled[2]];
 
   // Генерираме четене
-  const combination = lenormandCombine3(cards[0], cards[1], cards[2], false);
+  const combination = lenormandCombine3(cards[0], cards[1], cards[2]);
   const summary = lenormandGenerateSummary(cards, question);
   const dateStr = lenormandGetDateStr();
 
@@ -604,7 +606,7 @@ async function lenormandGrand(gender, question) {
   if (list.length < 36) return "Error: трябват 36 карти за Grand Tableau.";
 
   // Разбъркваме всичките 36 карти
-  const shuffled = [...list].sort(() => Math.random() - 0.5);
+  const shuffled = lenormandShuffle(list);
 
   // Намираме Significator
   const sigNumber = gender === "man" ? 28 : 29;
@@ -625,7 +627,8 @@ async function lenormandGrand(gender, question) {
   const mirrors = getMirrorPairs(shuffled);
 
   // Генериране на текстово четене
-  const readingText = generateGrandReading(question, sigCard, box9, knightCards, mirrors, gender);
+  const grandReading = generateGrandReading(question, shuffled, sigIndex);
+  const readingText = grandReading.text;
 
   const dateStr = lenormandGetDateStr();
 
@@ -658,6 +661,7 @@ async function lenormandGrand(gender, question) {
     knightIndexes: knightCards.map(k => k.index),
     mirrorPairs: mirrors,
     readingText: readingText,
+    summary: grandReading.short,
     date: dateStr
   };
     lenormandSaveLast(readingData);
@@ -788,74 +792,61 @@ function getMirrorPairs(grid) {
 }
 
 /* Генериране на текстово четене на Grand Tableau */
-function generateGrandReading(question, sigCard, box9, knightCards, mirrors, gender) {
-  let out = "";
+function generateGrandReading(question, grid, sigIndex) {
+  const sig = grid[sigIndex];
+  const row = Math.floor(sigIndex / 9), col = sigIndex % 9;
+  const at = (r, c) => (r >= 0 && r < 4 && c >= 0 && c < 9) ? grid[r * 9 + c] : null;
+  const effect = c => `${lenormandCapital(lenormandGrammar(c).effect)}.`;
+  const line = (label, c, empty) => `• ${label}: ${c ? `${c.nameBg} – ${effect(c)}` : empty}\n`;
 
-  /* SIGNIFICATOR */
-  out += `━━━ SIGNIFICATOR ━━━\n`;
-  out += `Твоята карта е ${sigCard.name} (${sigCard.nameBg}). `;
-  out += `Тя показва твоето състояние в момента: ${sigCard.keywords.join(", ")}.\n\n`;
+  let out = `━━━ ТВОЯТА КАРТА ━━━\n${sig.name} (${sig.nameBg}), ред ${row + 1}, колона ${col + 1}.\n\n`;
 
-  /* КУТИЯТА НА 9-ТЕ */
-  if (box9.length > 0) {
-    out += `━━━ НЕПОСРЕДСТВЕНА СИТУАЦИЯ (Кутията на 9-те) ━━━\n`;
-    const boxNames = box9.map(b => b.card.name).join(" + ");
-    out += `Около теб са: ${boxNames}\n\n`;
+  out += `━━━ ОКОЛО ТЕБ ━━━\n`;
+  out += line("Зад гърба ти", at(row, col - 1), "няма карти – започваш нова глава.");
+  out += line("Пред теб", at(row, col + 1), "няма карти – посоката още не е начертана.");
+  out += line("В мислите ти", at(row - 1, col), "нищо не ти тежи отгоре.");
+  out += line("Под твой контрол", at(row + 1, col), "опираш се на това, което вече знаеш.");
 
-    // Анализираме mood на кутията
-    const boxCards = box9.map(b => b.card);
-    const mood = lenormandOverallMood(boxCards);
-    if (mood === 'light') {
-      out += `Тези карти са предимно положителни — ситуацията около теб е благоприятна.\n`;
-    } else if (mood === 'shadow') {
-      out += `Тези карти са предимно предизвикателни — има трудности, с които се сблъскваш.\n`;
-    } else {
-      out += `Тези карти са смесени — има както възможности, така и предизвикателства.\n`;
-    }
+  const box = getBox9(grid, row, col).map(b => b.card);
+  const boxScore = lenormandScore(box);
+  out += `\n━━━ ОБСТАНОВКАТА ━━━\n${lenormandVerdict(boxScore)}\n`;
 
-    // Ако има 3+ карти — правим изречение
-    if (boxCards.length >= 3) {
-      out += `Комбинация: ${lenormandCombine3(boxCards[0], boxCards[1], boxCards[2], mood === 'shadow')}.\n`;
-    }
-    out += `\n`;
+  const knights = getKnightMoves(grid, row, col).map(k => k.card).slice(0, 3);
+  out += `\n━━━ СКРИТИ ВЛИЯНИЯ (ход на коня) ━━━\n`;
+  knights.forEach(c => { out += `• ${c.nameBg} – ${effect(c)}\n`; });
+
+  const mirrors = [at(row, 8 - col), at(3 - row, col)].filter(c => c && c !== sig);
+  if (mirrors.length) {
+    out += `\n━━━ ОТРАЖЕНИЯ ━━━\n`;
+    mirrors.forEach(c => { out += `• ${c.nameBg} – ${effect(c)}\n`; });
   }
 
-  /* ХОД НА КОНЯ */
-  if (knightCards.length > 0) {
-    out += `━━━ РАЗВОЙ (Ход на коня) ━━━\n`;
-    out += `Скритите връзки от твоята позиция сочат към:\n`;
-    knightCards.slice(0, 4).forEach(k => {
-      const combo = lenormandCombine2(sigCard, k.card, false);
-      out += `  • ${combo}\n`;
-    });
-    out += `\n`;
-  }
+  /* Теми: къде са и коя карта ги пояснява */
+  const themes = [["Любов", "heart"], ["Пари", "fish"], ["Работа", "anchor"]];
+  const themeText = {};
+  out += `\n━━━ ТЕМИ ━━━\n`;
+  themes.forEach(([label, id]) => {
+    const i = grid.findIndex(c => c.id === id);
+    const r = Math.floor(i / 9), c = i % 9;
+    const next = c < 8 ? grid[i + 1] : grid[i - 1];
+    const near = Math.max(Math.abs(r - row), Math.abs(c - col)) <= 2 ? "близо до теб" : "по-далеч от теб";
+    themeText[label] = `${label} (${near}): ${lenormandCombine2(grid[i], next)}`;
+    out += `• ${themeText[label]}\n`;
+  });
 
-  /* ОГЛЕДАЛА */
-  if (mirrors.length > 0) {
-    out += `━━━ СКРИТИ ПРИЧИНИ (Огледала) ━━━\n`;
-    const sampleMirrors = mirrors.slice(0, 3);
-    sampleMirrors.forEach(m => {
-      out += `  • ${m.a.card.name} ↔ ${m.b.card.name}\n`;
-    });
-    out += `\n`;
-  }
+  const score = lenormandScore([at(row, col + 1), at(row + 1, col), at(row - 1, col)].filter(Boolean).concat(box));
+  const ahead = at(row, col + 1) || at(row, col - 1);
+  const topic = lenormandTopic(question);
+  const topicLine = topic ? themeText[{ "любовта": "Любов", "парите": "Пари", "работата": "Работа" }[topic.label]] : "";
+  const short = [
+    lenormandVerdict(score),
+    `${at(row, col + 1) ? "Пред теб" : "Зад гърба ти"}: ${lenormandGrammar(ahead).effect}.`,
+    topicLine,
+    `Съвет: ${lenormandGrammar(ahead).advice}.`
+  ].filter(Boolean).join(" ");
 
-  /* ОБОБЩЕНИЕ */
-  out += `━━━ ОБОБЩЕНИЕ ━━━\n`;
-  const allCards = [sigCard].concat(box9.map(b => b.card));
-  const overallMood = lenormandOverallMood(allCards);
-  if (overallMood === 'light') {
-    out += `Цялостната картина е положителна. Вселената е на твоя страна.\n`;
-  } else if (overallMood === 'shadow') {
-    out += `Цялостната картина е предизвикателна. Внимавай с решенията си.\n`;
-  } else {
-    out += `Цялостната картина е смесена — баланс между възможности и препятствия.\n`;
-  }
-
-  out += `\n🃏 Пълната подредба е в картинката по-долу.\n`;
-
-  return out;
+  out += `\n━━━ ОБОБЩЕНИЕ ━━━\n${short}\n\n🃏 Пълната подредба е в картинката по-долу.\n`;
+  return { text: out, short: short };
 }
 
 /* =========================================================
@@ -1012,11 +1003,11 @@ async function lenormandRenderSingleCard(card) {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS LENORMAND ENGINE // 36 CARDS", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS LENORMAND ENGINE // 36 CARDS", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   try {
     return canvas.toDataURL("image/png");
@@ -1167,14 +1158,10 @@ async function lenormandRenderReadCard(data) {
   ctx.fillText("КОМБИНАЦИЯ", canvas.width / 2, combY + 40);
 
   ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 26px ${S.fontHead}`;
-  const combLines = lenormandWrapText(ctx, data.combination, canvas.width - 200, 4);
-  combLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, combY + 85 + i * 36);
-  });
+  const combEnd = lenormandFitText(ctx, data.combination, combY + 85, canvas.height - 420, 27, "italic ");
 
   /* ОБОБЩЕНИЕ */
-  const sumY = combY + 85 + combLines.length * 36 + 40;
+  const sumY = combEnd + 30;
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(120, sumY);
@@ -1186,11 +1173,7 @@ async function lenormandRenderReadCard(data) {
   ctx.fillText("ОБОБЩЕНИЕ", canvas.width / 2, sumY + 40);
 
   ctx.fillStyle = S.textPrimary;
-  ctx.font = `24px ${S.fontHead}`;
-  const sumLines = lenormandWrapText(ctx, data.summary, canvas.width - 200, 6);
-  sumLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, sumY + 85 + i * 34);
-  });
+  lenormandFitText(ctx, data.summary, sumY + 85, canvas.height - 145, 25, "");
 
   /* FOOTER */
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
@@ -1201,11 +1184,11 @@ async function lenormandRenderReadCard(data) {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS LENORMAND ENGINE // 3-CARD", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS LENORMAND ENGINE // 3-CARD", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   try {
     return canvas.toDataURL("image/png");
@@ -1403,17 +1386,7 @@ async function lenormandRenderGrandCard(data) {
   ctx.fillStyle = S.textPrimary;
   ctx.font = `22px ${S.fontHead}`;
 
-  // Извличаме само първите няколко реда от readingText
-  const readingLines = (data.readingText || "").split("\n").filter(l => l.trim().length > 0);
-  const summaryLines = readingLines.slice(0, 8);
-  let cursorY = resY + 75;
-  summaryLines.forEach((line) => {
-    const wrapped = lenormandWrapText(ctx, line.trim(), canvas.width - 200, 2);
-    wrapped.forEach(l => {
-      ctx.fillText(l, canvas.width / 2, cursorY);
-      cursorY += 30;
-    });
-  });
+  lenormandFitText(ctx, data.summary || "", resY + 75, canvas.height - 145, 24, "");
 
   /* FOOTER */
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
@@ -1424,11 +1397,11 @@ async function lenormandRenderGrandCard(data) {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS LENORMAND ENGINE // GRAND TABLEAU", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS LENORMAND ENGINE // GRAND TABLEAU", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   try {
     return canvas.toDataURL("image/png");
