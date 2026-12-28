@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const VAPID_PUBLIC_KEY = "PASTE_PUBLIC_KEY_HERE";
+  const VAPID_PUBLIC_KEY = "BCP5npoNRnpvy2JZBcRFoZQe_21isjO7KJsUDMA--9UaWpudva2mKhIOj0NYtPS3hbFJjNmCqiYuqGKoNNuIqow";
   const SUBS_PATH = "atmos_push/subs";
   const LS_ID = "atmos_push_id";
   const LS_PREFS = "atmos_push_prefs";
