@@ -182,6 +182,40 @@ function lenormandShuffle(list) {
   return a;
 }
 
+/* Секции със заглавия: най-едрият шрифт, при който всичко се побира */
+function lenormandDrawSections(ctx, sections, top, maxSize) {
+  const S = LENORMAND_STYLE;
+  const width = ctx.canvas.width;
+  const bottom = ctx.canvas.height - 145;
+  let size = maxSize + 1, blocks, height;
+  do {
+    size--;
+    ctx.font = `${size}px ${S.fontHead}`;
+    blocks = sections.map(s => ({
+      title: s.title,
+      lines: s.lines.reduce((all, t) => all.concat(lenormandWrapText(ctx, t, width - 160)), [])
+    }));
+    height = blocks.reduce((h, s) => h + 56 + s.lines.length * (size + 9), 0);
+  } while (top + height > bottom && size > 14);
+
+  let y = top;
+  blocks.forEach(s => {
+    ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(120, y); ctx.lineTo(width - 120, y); ctx.stroke();
+    ctx.fillStyle = S.accent;
+    ctx.font = `bold 20px ${S.fontMono}`;
+    ctx.fillText(s.title, width / 2, y + 24);
+    y += 54;
+    ctx.fillStyle = S.textPrimary;
+    ctx.font = `${size}px ${S.fontHead}`;
+    s.lines.forEach(line => {
+      ctx.fillText(line, width / 2, y);
+      y += size + 9;
+    });
+    y += 2;
+  });
+}
+
 /* Текст в картинката: шрифтът се смалява, докато се побере */
 function lenormandFitText(ctx, text, y, maxBottom, startSize, style) {
   let size = startSize + 1, lines;
@@ -1008,6 +1042,11 @@ async function lenormandRenderSingleCard(card) {
     ctx.fillText(line, canvas.width / 2, shadowStartY + 35 + i * 28);
   });
 
+  lenormandDrawSections(ctx, [
+    { title: "ЗНАЧЕНИЕ", lines: [card.meaning] },
+    { title: "СЪВЕТ", lines: [`${lenormandCapital(lenormandGrammar(card).advice)}.`] }
+  ], shadowStartY + 35 + shadowLines.length * 28 + 20, 27);
+
   /* FOOTER */
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath();
@@ -1098,12 +1137,12 @@ async function lenormandRenderReadCard(data) {
 
   /* 3 КАРТИ */
   const cards = data.cards || [];
-  const cardW = 260;
-  const cardH = 400;
-  const gap = 40;
+  const cardW = 290;
+  const cardH = 440;
+  const gap = 35;
   const totalW = 3 * cardW + 2 * gap;
   const startX = (canvas.width - totalW) / 2;
-  const cardY = 480;
+  const cardY = 400;
 
   for (let i = 0; i < cards.length && i < 3; i++) {
     const c = cards[i];
@@ -1159,35 +1198,13 @@ async function lenormandRenderReadCard(data) {
     ctx.fillText(c.nameBg, cx + cardW / 2, cardY + cardH + 60);
   }
 
-  /* КОМБИНАЦИЯ */
-  const combY = cardY + cardH + 130;
-  ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(120, combY);
-  ctx.lineTo(canvas.width - 120, combY);
-  ctx.stroke();
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("КОМБИНАЦИЯ", canvas.width / 2, combY + 40);
-
-  ctx.fillStyle = S.textPrimary;
-  const combEnd = lenormandFitText(ctx, data.combination, combY + 85, canvas.height - 420, 27, "italic ");
-
-  /* ОБОБЩЕНИЕ */
-  const sumY = combEnd + 30;
-  ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(120, sumY);
-  ctx.lineTo(canvas.width - 120, sumY);
-  ctx.stroke();
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("ОБОБЩЕНИЕ", canvas.width / 2, sumY + 40);
-
-  ctx.fillStyle = S.textPrimary;
-  lenormandFitText(ctx, data.summary, sumY + 85, canvas.height - 145, 25, "");
+  /* КОМБИНАЦИЯ, ОБОБЩЕНИЕ, КАРТИТЕ */
+  lenormandDrawSections(ctx, [
+    { title: "КОМБИНАЦИЯ", lines: [data.combination] },
+    { title: "ОБОБЩЕНИЕ", lines: [data.summary] },
+    { title: "КАРТИТЕ", lines: cards.slice(0, 3).map(c =>
+      `${c.nameBg} – ${c.meaning}`) }
+  ], cardY + cardH + 90, 30);
 
   /* FOOTER */
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
@@ -1387,34 +1404,7 @@ async function lenormandRenderGrandCard(data) {
   /* СЕКЦИИ: шрифтът се смалява, докато всичко се побере */
   const sections = data.sections || [{ title: "РЕЗЮМЕ", lines: [data.summary || ""] }];
   const top = legendY + 30;
-  const bottom = canvas.height - 145;
-  let size = 24, blocks, height;
-  do {
-    size--;
-    ctx.font = `${size}px ${S.fontHead}`;
-    blocks = sections.map(s => ({
-      title: s.title,
-      lines: s.lines.reduce((all, t) => all.concat(lenormandWrapText(ctx, t, canvas.width - 160)), [])
-    }));
-    height = blocks.reduce((h, s) => h + 52 + s.lines.length * (size + 7), 0);
-  } while (top + height > bottom && size > 14);
-
-  let y = top;
-  blocks.forEach(s => {
-    ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(120, y); ctx.lineTo(canvas.width - 120, y); ctx.stroke();
-    ctx.fillStyle = S.accent;
-    ctx.font = `bold 19px ${S.fontMono}`;
-    ctx.fillText(s.title, canvas.width / 2, y + 22);
-    y += 50;
-    ctx.fillStyle = S.textPrimary;
-    ctx.font = `${size}px ${S.fontHead}`;
-    s.lines.forEach(line => {
-      ctx.fillText(line, canvas.width / 2, y);
-      y += size + 7;
-    });
-    y += 2;
-  });
+  lenormandDrawSections(ctx, sections, top, 23);
 
   /* FOOTER */
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
