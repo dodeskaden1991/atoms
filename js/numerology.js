@@ -70,6 +70,7 @@ function numValidateDate(dateStr) {
 
   const currentYear = new Date().getFullYear();
   if (year < 1800) return { ok: false, error: "Годината е твърде стара (мин. 1800)." };
+  if (new Date(year, month - 1, day) > new Date()) return { ok: false, error: "Датата не може да е в бъдещето." };
   if (year > currentYear) return { ok: false, error: "Годината не може да е в бъдещето." };
 
   return { ok: true, day, month, year };
@@ -148,11 +149,16 @@ function numPushToChat(text) {
    ИЗЧИСЛЕНИЯ
 ========================================================= */
 
+/* Life Path:
+   1) ден, месец и година се свеждат до една цифра, събират се и се редуцират;
+   2) само ако излезе 11 или 22 – проверка: ден + месец + година без редуциране.
+      Царското число остава, само ако и проверката го даде. */
 function numCalcLifePath(day, month, year) {
-  const d = numReduce(day, false);
-  const m = numReduce(month, false);
-  const y = numReduce(year, false);
-  return numReduce(d + m + y, true);
+  const first = numReduce(day, false) + numReduce(month, false) + numReduce(year, false);
+  if (window.NUM_MASTER_NUMBERS.includes(first)) {
+    return numReduce(day + month + year, true);
+  }
+  return numReduce(first, false);
 }
 
 function numCalcBirthday(day) {
@@ -195,7 +201,7 @@ function numCalcMaturity(lifePath, expression) {
 }
 
 function numCalcBalance(name) {
-  const words = name.split(/\s+/).filter(w => w.length > 0);
+  const words = name.split(/[\s\-]+/).filter(w => w.length > 0);
   let sum = 0;
   for (const w of words) {
     const firstLetter = w.charAt(0);
@@ -224,15 +230,8 @@ function numCalcHiddenPassion(name) {
     const v = numCharValue(ch);
     if (v) counts[v] = (counts[v] || 0) + 1;
   }
-  let maxCount = 0;
-  let winner = null;
-  for (const k in counts) {
-    if (counts[k] > maxCount) {
-      maxCount = counts[k];
-      winner = parseInt(k);
-    }
-  }
-  return winner;
+  const max = Math.max(0, ...Object.values(counts));
+  return Object.keys(counts).filter(k => counts[k] === max).map(Number);
 }
 
 function numCalcLifeCycles(day, month, year) {
@@ -280,52 +279,190 @@ function numCalcPersonalDay(personalMonth, currentDay) {
   return numReduce(personalMonth + currentDay, false);
 }
 
+/* Крайъгълен камък (първа буква), завършващ камък (последна) и първа гласна на личното име */
+function numCalcStones(name) {
+  const letters = [...(name.split(/[\s\-]+/)[0] || "")].filter(ch => numCharValue(ch));
+  const stone = ch => ch ? { letter: ch.toUpperCase(), value: numCharValue(ch) } : null;
+  return {
+    corner: stone(letters[0]),
+    cap: stone(letters[letters.length - 1]),
+    vowel: stone(letters.find(numIsVowel))
+  };
+}
+
+/* Текущ житейски цикъл, връх и предизвикателство (възрастите са приблизителни) */
+function numCurrentPeriod(day, month, year) {
+  const now = new Date();
+  let age = now.getFullYear() - year;
+  if (now.getMonth() + 1 < month || (now.getMonth() + 1 === month && now.getDate() < day)) age--;
+
+  const end1 = 36 - numReduce(numCalcLifePath(day, month, year), false);
+  const idx = age < end1 ? 0 : age < end1 + 9 ? 1 : age < end1 + 18 ? 2 : 3;
+  const cycles = numCalcLifeCycles(day, month, year);
+  const cycle = age < 28 ? cycles.forming : age < 56 ? cycles.productive : cycles.harvest;
+
+  return {
+    age,
+    cycle,
+    pinnacle: Object.values(numCalcPinnacles(day, month, year))[idx],
+    challenge: Object.values(numCalcChallenges(day, month, year))[idx]
+  };
+}
+
+/* Допълнителните раздели на пълния анализ (за чата, картинката и download.html) */
+function numExtraSections(profile, lifePath, expression) {
+  const { name, day, month, year } = profile;
+  const maturity = numCalcMaturity(lifePath, expression);
+  const balance = numCalcBalance(name);
+  const karmic = numCalcKarmicLessons(name);
+  const p = numCurrentPeriod(day, month, year);
+  const item = (table, n) => table[n] ? `${n} – ${table[n].title}. ${table[n].description}` : "";
+
+  const st = numCalcStones(name);
+  const c = numCalcLifeCycles(day, month, year);
+  const stoneText = (label, s) => s ? `${label}: ${s.letter} (${s.value})` : "";
+
+  return [
+    { title: "ЗРЯЛОСТ", lines: [item(window.NUM_MATURITY, maturity)] },
+    { title: "СКРИТА СТРАСТ", lines: [numCalcHiddenPassion(name)
+        .map(n => `${n} – ${window.NUM_HIDDEN_PASSION[n].title}`).join(", ")] },
+    { title: "КАРМИЧНИ УРОЦИ", lines: [karmic.length ? `Липсващи числа: ${karmic.join(", ")}` : "Няма липсващи числа."] },
+    { title: "БАЛАНС", lines: [window.NUM_BALANCE[balance] || ""] },
+    { title: "КРАЙЪГЪЛНИ КАМЪНИ", lines: [[stoneText("Начален", st.corner), stoneText("Завършващ", st.cap), stoneText("Първа гласна", st.vowel)].filter(Boolean).join("  •  ")] },
+    { title: "ТРИТЕ ЦИКЪЛА", lines: [`Формиращ ${c.forming}  •  Продуктивен ${c.productive}  •  Жътва ${c.harvest}`] },
+    { title: "СЕГАШЕН ЦИКЪЛ", lines: [item(window.NUM_LIFE_CYCLES, p.cycle)] },
+    { title: "СЕГАШЕН ВРЪХ", lines: [item(window.NUM_PINNACLES, p.pinnacle)] },
+    { title: "ПРЕДИЗВИКАТЕЛСТВО", lines: [item(window.NUM_CHALLENGES, p.challenge)] }
+  ];
+}
+
+function numTodaySections(data) {
+  const py = window.NUM_PERSONAL_YEAR[data.py] || { title: "", keywords: [], description: "" };
+  return [
+    { title: "ДНЕС", lines: [window.NUM_PERSONAL_DAY[data.pd] || ""] },
+    { title: `ЛИЧЕН МЕСЕЦ ${data.pm}`, lines: [window.NUM_PERSONAL_MONTH[data.pm] || ""] },
+    { title: `ЛИЧНА ГОДИНА ${data.py}`, lines: [py.title, py.description] },
+    { title: "КЛЮЧОВИ ДУМИ ЗА ГОДИНАТА", lines: [py.keywords.join("  •  ")] }
+  ];
+}
+
+/* Секции под заглавие: най-едрият шрифт, при който всичко се побира */
+function numDrawSections(ctx, sections, top, maxSize) {
+  const S = NUM_STYLE;
+  const width = ctx.canvas.width;
+  const bottom = ctx.canvas.height - 145;
+  let size = maxSize + 1, blocks, height;
+  do {
+    size--;
+    ctx.font = `${size}px ${S.fontHead}`;
+    blocks = sections.map(s => ({
+      title: s.title,
+      lines: s.lines.reduce((all, t) => all.concat(numWrapText(ctx, t, width - 180)), [])
+    }));
+    height = blocks.reduce((h, s) => h + 36 + size * 0.6 + s.lines.length * (size + 8), 0);
+  } while (top + height > bottom && size > 14);
+
+  const gap = Math.max(0, Math.min(64, (bottom - top - height) / blocks.length));
+  let y = top;
+  blocks.forEach(s => {
+    ctx.fillStyle = S.accent;
+    ctx.font = `bold 19px ${S.fontMono}`;
+    ctx.fillText(s.title, width / 2, y + 12);
+    y += 32 + size * 0.6;
+    ctx.fillStyle = S.textPrimary;
+    ctx.font = `${size}px ${S.fontHead}`;
+    s.lines.forEach(line => {
+      ctx.fillText(line, width / 2, y);
+      y += size + 8;
+    });
+    y += 4 + gap;
+  });
+}
+
 /* =========================================================
    СЪВМЕСТИМОСТ
 ========================================================= */
 
+/* Двойка числа → 40–100 (таблицата е 60–90, разтегнута) */
+function numPairScore(a, b) {
+  if (!a || !b) return 70;
+  return 40 + (getScore(a, b) - 60) * 2;
+}
+
+function numAverage(list) {
+  return Math.round(list.reduce((s, x) => s + x, 0) / list.length);
+}
+
+function numPersonNumbers(p) {
+  const stones = numCalcStones(p.name);
+  const period = numCurrentPeriod(p.day, p.month, p.year);
+  return {
+    lp: numCalcLifePath(p.day, p.month, p.year),
+    expr: numCalcExpression(p.name),
+    soul: numCalcSoulUrge(p.name),
+    pers: numCalcPersonality(p.name),
+    cycles: Object.values(numCalcLifeCycles(p.day, p.month, p.year)),
+    pinnacles: Object.values(numCalcPinnacles(p.day, p.month, p.year)),
+    karmic: numCalcKarmicLessons(p.name),
+    passion: numCalcHiddenPassion(p.name),
+    corner: stones.corner && stones.corner.value,
+    vowel: stones.vowel && stones.vowel.value,
+    pinnacle: period.pinnacle,
+    challenge: period.challenge
+  };
+}
+
 function numCalcCompatibility(type, meData, youData) {
-  const meLP = numCalcLifePath(meData.day, meData.month, meData.year);
-  const youLP = numCalcLifePath(youData.day, youData.month, youData.year);
-  const meExpr = numCalcExpression(meData.name);
-  const youExpr = numCalcExpression(youData.name);
-  const meSoul = numCalcSoulUrge(meData.name);
-  const youSoul = numCalcSoulUrge(youData.name);
-  const mePers = numCalcPersonality(meData.name);
-  const youPers = numCalcPersonality(youData.name);
+  const a = numPersonNumbers(meData), b = numPersonNumbers(youData);
+
+  /* Преки съвпадения */
+  const matches = [];
+  const same = (label, x, y) => { if (x && x === y) matches.push(`${label} ${x}`); };
+  same("житейски път", a.lp, b.lp);
+  same("сърдечно желание", a.soul, b.soul);
+  same("израз", a.expr, b.expr);
+  same("крайъгълен камък", a.corner, b.corner);
+  same("първа гласна", a.vowel, b.vowel);
+  same("сегашен връх", a.pinnacle, b.pinnacle);
+  a.passion.filter(n => b.passion.includes(n)).forEach(n => matches.push(`повтарящо се число ${n}`));
+
+  /* Уроци: единият носи това, което липсва на другия */
+  const helps = a.karmic.filter(n => !b.karmic.includes(n)).length + b.karmic.filter(n => !a.karmic.includes(n)).length;
+  const shared = a.karmic.filter(n => b.karmic.includes(n)).length;
+  const lessons = Math.max(40, Math.min(100, 65 + helps * 7 - shared * 10 - (a.challenge === b.challenge ? 5 : 0)));
+
+  const parts = {
+    soul: ["Сърдечна връзка", numPairScore(a.soul, b.soul), "Доколко вътрешните ви желания си пасват"],
+    lp: ["Житейски път", numPairScore(a.lp, b.lp), "Дали вървите в една посока"],
+    expr: ["Таланти и израз", numPairScore(a.expr, b.expr), "Как действате заедно"],
+    pers: ["Социална химия", numPairScore(a.pers, b.pers), "Как се виждате един друг"],
+    time: ["Цикли и върхове", numAverage(a.cycles.map((n, i) => numPairScore(n, b.cycles[i]))
+      .concat(a.pinnacles.map((n, i) => numPairScore(n, b.pinnacles[i])))), "Дали периодите в живота ви съвпадат"],
+    lessons: ["Уроци", lessons, "Дали се допълвате в липсващото"],
+    matches: ["Съвпадения", Math.min(100, 45 + matches.length * 15), "Общите ви числа"]
+  };
+
+  const weights = {
+    love:   { soul: 0.3, lp: 0.2, time: 0.15, lessons: 0.15, matches: 0.2 },
+    biz:    { expr: 0.3, lp: 0.25, time: 0.2, lessons: 0.15, matches: 0.1 },
+    friend: { pers: 0.25, soul: 0.25, time: 0.1, lessons: 0.15, matches: 0.25 }
+  }[type];
 
   let score = 0;
-  let details = [];
+  const details = [];
+  Object.entries(weights).forEach(([key, w]) => {
+    const [label, value, desc] = parts[key];
+    score += value * w;
+    details.push({ label, score: value, desc });
+  });
+  score = Math.round(score);
 
-  if (type === "love") {
-    const s1 = getScore(meSoul, youSoul);
-    const s2 = getScore(meExpr, youExpr);
-    const s3 = getScore(meLP, youLP);
-    score = Math.round(s1 * 0.5 + s2 * 0.3 + s3 * 0.2);
-    details.push({ label: "Сърдечна връзка", score: s1, desc: "Доколко вътрешните ви желания си пасват" });
-    details.push({ label: "Жизнена енергия", score: s2, desc: "Как изразявате себе си заедно" });
-    details.push({ label: "Житейски път", score: s3, desc: "Дали вървите в една посока" });
-  } else if (type === "biz") {
-    const s1 = getScore(meExpr, youExpr);
-    const s2 = getScore(meLP, youLP);
-    score = Math.round(s1 * 0.6 + s2 * 0.4);
-    details.push({ label: "Работни таланти", score: s1, desc: "Дали уменията ви се допълват" });
-    details.push({ label: "Стратегическа посока", score: s2, desc: "Дали виждате бизнеса по един начин" });
-  } else if (type === "friend") {
-    const s1 = getScore(mePers, youPers);
-    const s2 = getScore(meSoul, youSoul);
-    score = Math.round(s1 * 0.5 + s2 * 0.5);
-    details.push({ label: "Социална химия", score: s1, desc: "Как се виждате един друг" });
-    details.push({ label: "Емоционална връзка", score: s2, desc: "Дали сърцата ви си говорят" });
-  }
-
-  let verdict;
-  if (score >= 85) verdict = "high";
-  else if (score >= 70) verdict = "mid";
-  else verdict = "low";
-
-  return { score, verdict, details, type };
+  const verdict = score >= NUM_VERDICT_HIGH ? "high" : score >= NUM_VERDICT_MID ? "mid" : "low";
+  return { score, verdict, details, matches, type };
 }
+
+const NUM_VERDICT_HIGH = 78;
+const NUM_VERDICT_MID = 70;
 
 function getScore(a, b) {
   const matrix = window.NUM_COMPATIBILITY_SCORES;
@@ -470,6 +607,7 @@ function numShowFullAnalysis(profile, slot) {
   const soulUrge = numCalcSoulUrge(name);
   const personality = numCalcPersonality(name);
   const maturity = numCalcMaturity(lifePath, expression);
+  const extra = numExtraSections(profile, lifePath, expression);
   const balance = numCalcBalance(name);
   const karmic = numCalcKarmicLessons(name);
   const hiddenPassion = numCalcHiddenPassion(name);
@@ -480,7 +618,6 @@ function numShowFullAnalysis(profile, slot) {
   const pe = window.NUM_PERSONALITY[personality] || { title: "—", keywords: [], description: "" };
   const bd = window.NUM_BIRTHDAY[birthday] || { title: "—", description: "" };
   const mt = window.NUM_MATURITY[maturity] || { title: "—", description: "" };
-  const hp = window.NUM_HIDDEN_PASSION[hiddenPassion] || null;
 
   let out = "";
   out += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
@@ -516,10 +653,13 @@ function numShowFullAnalysis(profile, slot) {
   out += `„${mt.title}"\n`;
   out += `${mt.description}\n\n`;
 
-  if (hp) {
-    out += `🔍 HIDDEN PASSION (Скрита страст) — ${hiddenPassion}\n`;
-    out += `„${hp.title}"\n`;
-    out += `${hp.description}\n\n`;
+  if (hiddenPassion.length) {
+    out += `🔍 HIDDEN PASSION (Скрита страст) — ${hiddenPassion.join(", ")}\n`;
+    hiddenPassion.forEach(n => {
+      const h = window.NUM_HIDDEN_PASSION[n];
+      out += `„${h.title}"\n${h.description}\n`;
+    });
+    out += `\n`;
   }
 
   if (karmic.length > 0) {
@@ -533,7 +673,10 @@ function numShowFullAnalysis(profile, slot) {
     out += `⚖️ KARMIC LESSONS: Няма липсващи числа — всички уроци са научени.\n\n`;
   }
 
-  out += `⚖️ BALANCE (Баланс) — ${balance}\n${window.NUM_BALANCE[balance]}\n`;
+  out += `⚖️ BALANCE (Баланс) — ${balance}\n${window.NUM_BALANCE[balance] || ""}\n`;
+
+  out += `\n🧭 СЕГАШЕН ПЕРИОД\n`;
+  extra.slice(4).forEach(s => { out += `${s.title}: ${s.lines[0]}\n`; });
 
   numSaveLastResult({ type: "full", slot, profile, lifePath, expression, soulUrge, personality, birthday, maturity });
   numPushToChat(out);
@@ -565,6 +708,8 @@ function numShowCompatibility(type) {
   result.details.forEach(d => {
     out += `• ${d.label}: ${d.score}%\n  ${d.desc}\n\n`;
   });
+
+  if (result.matches.length) out += `🔗 Съвпадения: ${result.matches.join(", ")}\n\n`;
 
   const verdictText = window.NUM_COMPATIBILITY_TEXT[type][result.verdict];
   out += `📝 ОБОБЩЕНИЕ:\n${verdictText}\n`;
@@ -633,7 +778,13 @@ async function numShare() {
 
   if (last.type === "full") return await numRenderFullCard(last);
   if (last.type === "love" || last.type === "biz" || last.type === "friend") return await numRenderCompatCard(last);
-  if (last.type === "today") return await numRenderTodayCard(last);
+  if (last.type === "today") {
+    const today = new Date();
+    const py = numCalcPersonalYear(last.me.day, last.me.month, today.getFullYear());
+    const pm = numCalcPersonalMonth(py, today.getMonth() + 1);
+    const pd = numCalcPersonalDay(pm, today.getDate());
+    return await numRenderTodayCard(Object.assign({}, last, { py, pm, pd }));
+  }
 
   return "Error: Непознат тип резултат.";
 }
@@ -686,18 +837,19 @@ async function numRenderFullCard(data) {
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, 295); ctx.lineTo(canvas.width - 120, 295); ctx.stroke();
 
+  const titleOf = (table, n) => table[n] ? table[n].title : "—";
   const numbers = [
-    { label: "LIFE PATH", value: data.lifePath, title: window.NUM_LIFE_PATH[data.lifePath].title },
-    { label: "EXPRESSION", value: data.expression, title: window.NUM_EXPRESSION[data.expression].title },
-    { label: "SOUL URGE", value: data.soulUrge, title: window.NUM_SOUL_URGE[data.soulUrge].title },
-    { label: "PERSONALITY", value: data.personality, title: window.NUM_PERSONALITY[data.personality].title },
-    { label: "BIRTHDAY", value: data.birthday, title: window.NUM_BIRTHDAY[data.birthday].title }
+    { label: "LIFE PATH", value: data.lifePath, title: titleOf(window.NUM_LIFE_PATH, data.lifePath) },
+    { label: "EXPRESSION", value: data.expression, title: titleOf(window.NUM_EXPRESSION, data.expression) },
+    { label: "SOUL URGE", value: data.soulUrge, title: titleOf(window.NUM_SOUL_URGE, data.soulUrge) },
+    { label: "PERSONALITY", value: data.personality, title: titleOf(window.NUM_PERSONALITY, data.personality) },
+    { label: "BIRTHDAY", value: data.birthday, title: titleOf(window.NUM_BIRTHDAY, data.birthday) }
   ];
 
-  const boxW = 800;
-  const boxH = 160;
-  const startY = 340;
-  const gapY = 30;
+  const boxW = 880;
+  const boxH = 100;
+  const startY = 320;
+  const gapY = 12;
 
   numbers.forEach((n, i) => {
     const y = startY + i * (boxH + gapY);
@@ -710,36 +862,34 @@ async function numRenderFullCard(data) {
     ctx.strokeRect(x, y, boxW, boxH);
 
     ctx.fillStyle = S.accentDeep;
-    ctx.font = `bold 100px ${S.fontHead}`;
-    ctx.fillText(n.value, x + 110, y + boxH / 2);
+    ctx.font = `bold 66px ${S.fontHead}`;
+    ctx.fillText(n.value, x + 100, y + boxH / 2);
 
     ctx.textAlign = "left";
     ctx.fillStyle = S.accent;
-    ctx.font = `bold 22px ${S.fontMono}`;
-    ctx.fillText(n.label, x + 220, y + 55);
+    ctx.font = `bold 19px ${S.fontMono}`;
+    ctx.fillText(n.label, x + 210, y + 32);
 
     ctx.fillStyle = S.textPrimary;
-    ctx.font = `bold 30px ${S.fontHead}`;
-    ctx.fillText(n.title, x + 220, y + 100);
+    ctx.font = `bold 28px ${S.fontHead}`;
+    ctx.fillText(n.title, x + 210, y + 70);
 
     ctx.textAlign = "center";
   });
 
-  const matY = startY + numbers.length * (boxH + gapY) + 20;
-  ctx.fillStyle = S.textMuted;
-  ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText(`MATURITY: ${data.maturity} — ${window.NUM_MATURITY[data.maturity].title}`, canvas.width / 2, matY + 30);
+  numDrawSections(ctx, numExtraSections(data.profile, data.lifePath, data.expression),
+    startY + numbers.length * (boxH + gapY) + 20, 25);
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, canvas.height - 130); ctx.lineTo(canvas.width - 120, canvas.height - 130); ctx.stroke();
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS NUMEROLOGY ENGINE // PYTHAGOREAN", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS NUMEROLOGY ENGINE // PYTHAGOREAN", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
@@ -801,45 +951,48 @@ async function numRenderCompatCard(data) {
   ctx.fillText(data.you.name, canvas.width / 2, 370);
 
   ctx.fillStyle = S.accentDeep;
-  ctx.font = `bold 220px ${S.fontHead}`;
-  ctx.fillText(data.result.score + "%", canvas.width / 2, 680);
+  ctx.font = `bold 200px ${S.fontHead}`;
+  ctx.fillText(data.result.score + "%", canvas.width / 2, 560);
 
   const verdictText = window.NUM_COMPATIBILITY_TEXT[data.type][data.result.verdict];
   ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 28px ${S.fontHead}`;
-  const vLines = numWrapText(ctx, verdictText, canvas.width - 240, 5);
+  ctx.font = `italic 30px ${S.fontHead}`;
+  const vLines = numWrapText(ctx, verdictText, canvas.width - 220, 5);
   vLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 900 + i * 44);
+    ctx.fillText(line, canvas.width / 2, 720 + i * 42);
   });
 
-  let yCursor = 1180;
+  let yCursor = 950;
   data.result.details.forEach(d => {
     ctx.fillStyle = "rgba(0,0,0,0.3)";
-    ctx.fillRect(140, yCursor - 40, canvas.width - 280, 130);
+    ctx.fillRect(140, yCursor, canvas.width - 280, 108);
     ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-    ctx.strokeRect(140, yCursor - 40, canvas.width - 280, 130);
+    ctx.strokeRect(140, yCursor, canvas.width - 280, 108);
 
     ctx.fillStyle = S.accent;
-    ctx.font = `bold 24px ${S.fontMono}`;
-    ctx.fillText(d.label, canvas.width / 2, yCursor);
+    ctx.font = `bold 22px ${S.fontMono}`;
+    ctx.fillText(d.label, canvas.width / 2, yCursor + 30);
 
     ctx.fillStyle = S.textPrimary;
-    ctx.font = `bold 36px ${S.fontHead}`;
-    ctx.fillText(d.score + "%", canvas.width / 2, yCursor + 45);
+    ctx.font = `bold 34px ${S.fontHead}`;
+    ctx.fillText(d.score + "%", canvas.width / 2, yCursor + 74);
 
-    yCursor += 160;
+    yCursor += 122;
   });
+
+  const matches = data.result.matches || [];
+  numDrawSections(ctx, [{ title: "СЪВПАДЕНИЯ", lines: [matches.length ? matches.join("  •  ") : "Няма преки съвпадения – различията също учат."] }], yCursor + 10, 28);
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, canvas.height - 130); ctx.lineTo(canvas.width - 120, canvas.height - 130); ctx.stroke();
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS NUMEROLOGY ENGINE // COMPATIBILITY", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS NUMEROLOGY ENGINE // COMPATIBILITY", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
@@ -896,41 +1049,18 @@ async function numRenderTodayCard(data) {
   ctx.font = `bold 240px ${S.fontHead}`;
   ctx.fillText(data.pd, canvas.width / 2, 520);
 
-  const pdData = window.NUM_PERSONAL_YEAR[data.py];
-  const pdText = window.NUM_PERSONAL_DAY[data.pd];
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 28px ${S.fontMono}`;
-  ctx.fillText(`ЛИЧНА ГОДИНА: ${data.py} // МЕСЕЦ: ${data.pm} // ДЕН: ${data.pd}`, canvas.width / 2, 700);
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `bold 42px ${S.fontHead}`;
-  ctx.fillText(pdData.title, canvas.width / 2, 800);
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 28px ${S.fontHead}`;
-  const pLines = numWrapText(ctx, pdText, canvas.width - 240, 5);
-  pLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 900 + i * 44);
-  });
-
-  ctx.fillStyle = S.textMuted;
-  ctx.font = `24px ${S.fontHead}`;
-  const dLines = numWrapText(ctx, pdData.description, canvas.width - 240, 6);
-  dLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 1200 + i * 40);
-  });
+  numDrawSections(ctx, numTodaySections(data), 760, 42);
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, canvas.height - 130); ctx.lineTo(canvas.width - 120, canvas.height - 130); ctx.stroke();
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS NUMEROLOGY ENGINE // DAILY", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS NUMEROLOGY ENGINE // DAILY", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
@@ -986,7 +1116,8 @@ function numOutputImage(imageBase64, prefix, data) {
         birthday: data.birthday,
         birthdayTitle: window.NUM_BIRTHDAY?.[data.birthday]?.title || "",
         maturity: data.maturity,
-        maturityTitle: window.NUM_MATURITY?.[data.maturity]?.title || ""
+        maturityTitle: window.NUM_MATURITY?.[data.maturity]?.title || "",
+        sections: numExtraSections(data.profile, data.lifePath, data.expression)
       };
     } else if (data.type === "love" || data.type === "biz" || data.type === "friend") {
       resolved = {
@@ -994,7 +1125,8 @@ function numOutputImage(imageBase64, prefix, data) {
         youName: data.you.name,
         score: data.result.score,
         verdictText: window.NUM_COMPATIBILITY_TEXT?.[data.type]?.[data.result.verdict] || "",
-        details: data.result.details
+        details: data.result.details,
+        matches: data.result.matches || []
       };
     } else if (data.type === "today") {
       const pyData = window.NUM_PERSONAL_YEAR?.[data.py] || {};
@@ -1005,7 +1137,8 @@ function numOutputImage(imageBase64, prefix, data) {
         pd: data.pd,
         title: pyData.title || "",
         pdText: window.NUM_PERSONAL_DAY?.[data.pd] || "",
-        pyDescription: pyData.description || ""
+        pyDescription: pyData.description || "",
+        sections: numTodaySections(data)
       };
     }
 
