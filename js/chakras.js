@@ -18,7 +18,7 @@ const CHAKRA_STYLE = {
 };
 
 const CHAKRA_ALIASES = {
-  "1": "muladhara", "root": "muladhara", "корен": "muladhara", "муладхара": "muladhara",
+  "1": "muladhara", "root": "muladhara", "корен": "muladhara", "коренна": "muladhara", "слънчев-сплит": "manipura", "гърло-чакра": "vishuddha", "муладхара": "muladhara",
   "2": "svadhisthana", "sacral": "svadhisthana", "свадхистхана": "svadhisthana", "кръстна": "svadhisthana",
   "3": "manipura", "solar": "manipura", "манипура": "manipura", "слънчева": "manipura",
   "4": "anahata", "heart": "anahata", "анахата": "anahata", "сърце": "anahata", "сърдечна": "anahata",
@@ -45,7 +45,7 @@ function getChakraById(id) {
 
 function resolveChakraName(input) {
   if (!input) return null;
-  const lower = input.toLowerCase().trim();
+  const lower = input.toLowerCase().trim().replace(/\s+чакра$/, "").replace(/\s+/g, "-");
   if (CHAKRA_ALIASES[lower]) return CHAKRA_ALIASES[lower];
   const direct = (window.atmosChakras || []).find(c => c.id === lower);
   return direct ? direct.id : null;
@@ -114,6 +114,48 @@ function chakraWrapText(ctx, text, maxWidth, maxLines) {
   return lines;
 }
 
+const CHAKRA_HEALTH_NOTE = "Това са традиционни езотерични връзки, не диагноза. При оплаквания се обърни към лекар.";
+
+function chakraPoseText(c) {
+  const p = c.poses && c.poses[0];
+  return p ? `${p.name} (${p.sanskrit}): ${p.how}` : "";
+}
+
+/* Секции под заглавие: най-едрият шрифт, при който всичко се побира */
+function chakraDrawSections(ctx, sections, top, maxSize) {
+  const S = CHAKRA_STYLE;
+  const width = ctx.canvas.width;
+  const bottom = ctx.canvas.height - 145;
+  const list = sections.filter(s => s.lines.some(Boolean));
+  let size = maxSize + 1, blocks, height;
+  do {
+    size--;
+    ctx.font = `${size}px ${S.fontHead}`;
+    blocks = list.map(s => ({
+      title: s.title,
+      lines: s.lines.filter(Boolean).reduce((all, t) => all.concat(chakraWrapText(ctx, t, width - 180)), [])
+    }));
+    height = blocks.reduce((h, s) => h + 30 + size * 0.6 + s.lines.length * (size + 7), 0);
+  } while (top + height > bottom && size > 14);
+
+  const gap = Math.max(0, Math.min(40, (bottom - top - height) / blocks.length));
+  let y = top;
+  ctx.textAlign = "center";
+  blocks.forEach(s => {
+    ctx.fillStyle = S.accent;
+    ctx.font = `bold 19px ${S.fontMono}`;
+    ctx.fillText(s.title, width / 2, y + 10);
+    y += 28 + size * 0.6;
+    ctx.fillStyle = S.textPrimary;
+    ctx.font = `${size}px ${S.fontHead}`;
+    s.lines.forEach(line => {
+      ctx.fillText(line, width / 2, y);
+      y += size + 7;
+    });
+    y += 2 + gap;
+  });
+}
+
 /* Levenshtein distance — колко букви трябва да се сменят */
 function levenshteinDistance(a, b) {
   if (a === b) return 0;
@@ -175,7 +217,11 @@ function resolveChakraData(c) {
     yogaPose: c.yogaPose,
     meditation: c.meditation,
     affirmation: c.affirmation,
-    summary: c.summary
+    summary: c.summary,
+    poses: c.poses,
+    breathing: c.breathing,
+    action: c.action,
+    question: c.question
   };
 }
 
@@ -219,7 +265,7 @@ function chakrasMessage(cmd) {
     return "✅ Личният чакра профил е изтрит.";
   }
 
-  const chakraId = resolveChakraName(sub);
+  const chakraId = resolveChakraName(parts.slice(1).join(" "));
   if (chakraId) return chakraShowInfo(chakraId);
 
   return `Error: Непозната чакра "${sub}". Използвай /chakras за списък.`;
@@ -282,9 +328,9 @@ function chakraShowInfo(id) {
   out += `━━━ В БАЛАНС ━━━\n${c.balanced}\n\n`;
   out += `━━━ В ДИСБАЛАНС ━━━\n${c.imbalance}\n\n`;
 
-  out += `━━━ ФИЗИЧЕСКИ СИМПТОМИ ━━━\n`;
+  out += `━━━ ТРАДИЦИОННО СВЪРЗВАНИ ОПЛАКВАНИЯ ━━━\n`;
   c.physicalProblems.forEach(p => out += `  • ${p}\n`);
-  out += `\n`;
+  out += `${CHAKRA_HEALTH_NOTE}\n\n`;
 
   out += `━━━ ЕМОЦИОНАЛНИ СИМПТОМИ ━━━\n`;
   c.emotionalProblems.forEach(p => out += `  • ${p}\n`);
@@ -298,7 +344,11 @@ function chakraShowInfo(id) {
   out += `━━━ ЕТЕРИЧНИ МАСЛА ━━━\n  ${c.oils.join(", ")}\n\n`;
   out += `━━━ ЦВЕТЯ ━━━\n  ${c.flowers.join(", ")}\n\n`;
   out += `━━━ ХРАНИ ━━━\n  ${c.foods.join(", ")}\n\n`;
-  out += `━━━ ЙОГА ПОЗА ━━━\n  ${c.yogaPose}\n\n`;
+  out += `━━━ ЙОГА ПОЗИ ━━━\n`;
+  c.poses.forEach(p => out += `  • ${p.name} (${p.sanskrit}): ${p.how}\n`);
+  out += `\n━━━ ДИШАНЕ: ${c.breathing.name} ━━━\n${c.breathing.how}\n\n`;
+  out += `━━━ МАЛКА СТЪПКА ━━━\n${c.action}\n\n`;
+  out += `━━━ ВЪПРОС ЗА ДНЕВНИК ━━━\n${c.question}\n\n`;
   out += `━━━ МЕДИТАЦИЯ ━━━\n${c.meditation}\n\n`;
   out += `━━━ АФИРМАЦИЯ ━━━\n„${c.affirmation}"\n`;
 
@@ -393,8 +443,13 @@ function chakraPractice(rest) {
   out += `💎 Кристали: ${c.crystals.slice(0, 3).join(", ")}\n`;
   out += `   Дръж в ръка или постави на позицията на чакрата.\n\n`;
   out += `🌿 Етерични масла: ${c.oils.slice(0, 2).join(", ")}\n`;
-  out += `   2 капки на китката или в дифузер.\n\n`;
-  out += `🧘 Йога поза: ${c.yogaPose.split(",")[0]}\n\n`;
+  out += `   В дифузер, или разредено в базово масло. Неразредено не се нанася върху кожата.\n\n`;
+  out += `🌬 Дишане — ${c.breathing.name}: ${c.breathing.how}\n\n`;
+  out += `🧘 Йога:\n`;
+  c.poses.forEach(p => out += `   • ${p.name}: ${p.how}\n`);
+  out += `\n📋 Дневна последователност:\n`;
+  (window.CHAKRA_PRACTICE_STEPS[topicKey] || []).forEach((s, i) => out += `   ${i + 1}. ${s}\n`);
+  out += `\n📝 Въпрос за дневник: ${c.question}\n\n`;
   out += `✨ Афирмация:\n   „${c.affirmation}"\n\n`;
   out += `⏱ Продължителност: ${practice.duration}\n\n`;
   out += `📖 Как да практикуваш:\n${c.meditation}\n`;
@@ -404,6 +459,7 @@ function chakraPractice(rest) {
     title: practice.title,
     description: practice.description,
     duration: practice.duration,
+    steps: window.CHAKRA_PRACTICE_STEPS[topicKey] || [],
     chakra: resolveChakraData(c),
     crystal: c.crystals[0],
     oil: c.oils[0]
@@ -439,7 +495,10 @@ function chakraToday() {
   out += `✨ Афирмация: „${c.affirmation}"\n\n`;
   out += `💎 Кристал: ${c.crystals[0]}\n`;
   out += `🌿 Масло: ${c.oils[0]}\n`;
-  out += `🧘 Поза: ${c.yogaPose.split(",")[0]}\n`;
+  out += `🧘 Поза: ${c.poses[0].name} — ${c.poses[0].how}\n`;
+  out += `🌬 Дишане — ${c.breathing.name}: ${c.breathing.how}\n`;
+  out += `👣 Малка стъпка: ${c.action}\n`;
+  out += `📝 Въпрос: ${c.question}\n`;
 
   const resolved = {
     day: info.day,
@@ -525,7 +584,10 @@ function chakraShowPersonalProfile(profile) {
 
   out += `🔔 Препоръчана мантра: ${main.mantra}\n`;
   out += `💎 Препоръчан кристал: ${main.crystals[0]}\n`;
-  out += `✨ Афирмация: „${main.affirmation}"\n`;
+  out += `✨ Афирмация: „${main.affirmation}"\n\n`;
+  out += `🧘 Поза: ${main.poses[0].name} — ${main.poses[0].how}\n`;
+  out += `🌬 Дишане — ${main.breathing.name}: ${main.breathing.how}\n`;
+  out += `🌱 Стъпка за растеж: ${growth.action}\n`;
 
   const resolved = {
     name: profile.name,
@@ -663,59 +725,26 @@ async function chakraRenderInfoCard(data) {
   ctx.font = `22px ${S.fontMono}`;
   ctx.fillText(`${c.color} • ${c.element} • ${c.planet}`, canvas.width / 2, 820);
 
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 26px ${S.fontHead}`;
-  const sLines = chakraWrapText(ctx, c.summary, canvas.width - 200, 4);
-  sLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 900 + i * 38);
-  });
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("АФИРМАЦИЯ", canvas.width / 2, 1100);
+  chakraDrawSections(ctx, [
+    { title: "ЗА ЧАКРАТА", lines: [c.summary, `Позиция: ${c.position}`] },
+    { title: "В БАЛАНС", lines: [c.balanced] },
+    { title: "В ДИСБАЛАНС", lines: [c.imbalance] },
+    { title: "МАНТРА", lines: [`${c.mantra} (${c.mantraDevanagari})`] },
+    { title: "ЙОГА ПОЗА", lines: [chakraPoseText(c)] },
+    { title: c.breathing ? `ДИШАНЕ: ${c.breathing.name}` : "ДИШАНЕ", lines: [c.breathing && c.breathing.how] },
+    { title: "АФИРМАЦИЯ", lines: [`„${c.affirmation || ""}"`] }
+  ], 865, 28);
 
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 28px ${S.fontHead}`;
-  const affLines = chakraWrapText(ctx, `„${c.affirmation || ""}"`, canvas.width - 200, 3);
-  let yPos = 1150;
-  affLines.forEach((line) => {
-    ctx.fillText(line, canvas.width / 2, yPos);
-    yPos += 38;
-  });
-
-  yPos += 30;
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("МАНТРА", canvas.width / 2, yPos);
-  yPos += 40;
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `bold 36px ${S.fontHead}`;
-  ctx.fillText(`${c.mantra} (${c.mantraDevanagari})`, canvas.width / 2, yPos);
-  yPos += 50;
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("ПОЗИЦИЯ", canvas.width / 2, yPos);
-  yPos += 40;
-
-  ctx.fillStyle = S.textMuted;
-  ctx.font = `22px ${S.fontHead}`;
-  const posLines = chakraWrapText(ctx, c.position, canvas.width - 200, 3);
-  posLines.forEach(line => {
-    ctx.fillText(line, canvas.width / 2, yPos);
-    yPos += 32;
-  });
-  
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, canvas.height - 130); ctx.lineTo(canvas.width - 120, canvas.height - 130); ctx.stroke();
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS CHAKRAS ENGINE", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS CHAKRAS ENGINE", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
@@ -778,62 +807,25 @@ async function chakraRenderPracticeCard(data) {
   ctx.font = `22px ${S.fontMono}`;
   ctx.fillText(`${data.chakra.nameBg} • ${data.chakra.mantra}`, canvas.width / 2, 785);
 
-  ctx.fillStyle = S.textMuted;
-  ctx.font = `italic 24px ${S.fontHead}`;
-  const descLines = chakraWrapText(ctx, data.description, canvas.width - 200, 4);
-  descLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 860 + i * 34);
-  });
-
-  let yCursor = 1040;
-  const sectionH = 100;
-
-  function section(label, value) {
-    ctx.fillStyle = "rgba(0,0,0,0.3)";
-    ctx.fillRect(140, yCursor - 35, canvas.width - 280, sectionH - 20);
-    ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-    ctx.strokeRect(140, yCursor - 35, canvas.width - 280, sectionH - 20);
-
-    ctx.fillStyle = S.accent;
-    ctx.font = `bold 20px ${S.fontMono}`;
-    ctx.fillText(label, canvas.width / 2, yCursor);
-
-    ctx.fillStyle = S.textPrimary;
-    ctx.font = `bold 26px ${S.fontHead}`;
-    ctx.fillText(value, canvas.width / 2, yCursor + 38);
-
-    yCursor += sectionH;
-  }
-
-  section("МАНТРА (108x)", `${data.chakra.mantra} (${data.chakra.mantraDevanagari})`);
-  section("КРИСТАЛ", data.crystal || "—");
-  section("МАСЛО", data.oil || "—");
-  section("ЙОГА ПОЗА", data.chakra.yogaPose ? data.chakra.yogaPose.split(",")[0].trim() : "—");
-  section("ПРОДЪЛЖИТЕЛНОСТ", data.duration);
-
-  yCursor += 20;
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("АФИРМАЦИЯ", canvas.width / 2, yCursor);
-  yCursor += 40;
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 26px ${S.fontHead}`;
-  const affLines = chakraWrapText(ctx, `„${data.chakra.affirmation || ""}"`, canvas.width - 240, 3);
-  affLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, yCursor + i * 34);
-  });
+  chakraDrawSections(ctx, [
+    { title: "ЦЕЛ", lines: [data.description, `Продължителност: ${data.duration}`] },
+    { title: "МАНТРА (108x)", lines: [`${data.chakra.mantra} (${data.chakra.mantraDevanagari})`, `Кристал: ${data.crystal || "—"}  •  Масло: ${data.oil || "—"}`] },
+    { title: "ПОСЛЕДОВАТЕЛНОСТ", lines: (data.steps || []).map((s, i) => `${i + 1}. ${s}`) },
+    { title: "ЙОГА ПОЗА", lines: [chakraPoseText(data.chakra)] },
+    { title: data.chakra.breathing ? `ДИШАНЕ: ${data.chakra.breathing.name}` : "ДИШАНЕ", lines: [data.chakra.breathing && data.chakra.breathing.how] },
+    { title: "АФИРМАЦИЯ", lines: [`„${data.chakra.affirmation || ""}"`] }
+  ], 850, 28);
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, canvas.height - 130); ctx.lineTo(canvas.width - 120, canvas.height - 130); ctx.stroke();
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS CHAKRAS ENGINE // PRACTICE", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS CHAKRAS ENGINE // PRACTICE", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
@@ -893,41 +885,27 @@ async function chakraRenderTodayCard(data) {
   ctx.font = `22px ${S.fontMono}`;
   ctx.fillText(`${data.chakra.color} • ${data.chakra.element}`, canvas.width / 2, 905);
 
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 26px ${S.fontHead}`;
-  const sLines = chakraWrapText(ctx, data.summary, canvas.width - 200, 4);
-  sLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 1000 + i * 38);
-  });
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("МАНТРА", canvas.width / 2, 1200);
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `bold 52px ${S.fontHead}`;
-  ctx.fillText(`${data.mantra} ${data.mantraDeva}`, canvas.width / 2, 1270);
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("АФИРМАЦИЯ", canvas.width / 2, 1360);
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 26px ${S.fontHead}`;
-  const aLines = chakraWrapText(ctx, `„${data.affirmation}"`, canvas.width - 200, 3);
-  aLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 1420 + i * 34);
-  });
+  const c = data.chakra;
+  chakraDrawSections(ctx, [
+    { title: "ЗА ДЕНЯ", lines: [data.summary] },
+    { title: "МАНТРА", lines: [`${data.mantra} (${data.mantraDeva})`] },
+    { title: "АФИРМАЦИЯ", lines: [`„${data.affirmation}"`] },
+    { title: "ЙОГА ПОЗА", lines: [chakraPoseText(c)] },
+    { title: c.breathing ? `ДИШАНЕ: ${c.breathing.name}` : "ДИШАНЕ", lines: [c.breathing && c.breathing.how] },
+    { title: "МАЛКА СТЪПКА", lines: [c.action] },
+    { title: "ВЪПРОС ЗА ДНЕВНИК", lines: [c.question] }
+  ], 945, 28);
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, canvas.height - 130); ctx.lineTo(canvas.width - 120, canvas.height - 130); ctx.stroke();
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS CHAKRAS ENGINE // DAILY", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS CHAKRAS ENGINE // DAILY", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
@@ -997,60 +975,26 @@ async function chakraRenderProfileCard(data) {
   ctx.font = `20px ${S.fontMono}`;
   ctx.fillText(`LIFE PATH: ${data.lifePath}`, canvas.width / 2, 815);
 
-  let yCursor = 900;
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 20px ${S.fontMono}`;
-  ctx.fillText("ВТОРОСТЕПЕННА ЧАКРА", canvas.width / 2, yCursor);
-  yCursor += 45;
-
-  ctx.fillStyle = data.second.colorHex;
-  ctx.font = `bold 38px ${S.fontHead}`;
-  ctx.fillText(data.second.name, canvas.width / 2, yCursor);
-  yCursor += 40;
-
-  ctx.fillStyle = S.textMuted;
-  ctx.font = `20px ${S.fontMono}`;
-  ctx.fillText(`EXPRESSION: ${data.expression}`, canvas.width / 2, yCursor);
-  yCursor += 80;
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 20px ${S.fontMono}`;
-  ctx.fillText("ЗОНА ЗА РАСТЕЖ", canvas.width / 2, yCursor);
-  yCursor += 45;
-
-  ctx.fillStyle = data.growth.colorHex;
-  ctx.font = `bold 38px ${S.fontHead}`;
-  ctx.fillText(data.growth.name, canvas.width / 2, yCursor);
-  yCursor += 40;
-
-  ctx.fillStyle = S.textMuted;
-  ctx.font = `20px ${S.fontMono}`;
-  ctx.fillText(`SOUL URGE: ${data.soulUrge}`, canvas.width / 2, yCursor);
-  yCursor += 80;
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("АФИРМАЦИЯ", canvas.width / 2, yCursor);
-  yCursor += 45;
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 26px ${S.fontHead}`;
-  const affLines = chakraWrapText(ctx, `„${data.affirmation}"`, canvas.width - 240, 3);
-  affLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, yCursor + i * 34);
-  });
+  const m = data.main;
+  chakraDrawSections(ctx, [
+    { title: "ЗА НЕЯ", lines: [m.summary] },
+    { title: `ВТОРОСТЕПЕННА: ${data.second.name} • ИЗРАЗ ${data.expression}`, lines: [data.second.id === m.id ? `Същата чакра излиза и от израза – темата е двойно подчертана. В баланс: ${m.balanced}` : data.second.summary] },
+    { title: `ЗОНА ЗА РАСТЕЖ: ${data.growth.name} • СЪРЦЕ ${data.soulUrge}`, lines: [data.growth.action || data.growth.summary] },
+    { title: "ЙОГА ПОЗА", lines: [chakraPoseText(m)] },
+    { title: m.breathing ? `ДИШАНЕ: ${m.breathing.name}` : "ДИШАНЕ", lines: [m.breathing && m.breathing.how] },
+    { title: "АФИРМАЦИЯ", lines: [`„${data.affirmation}"`, `Мантра: ${data.mantra}  •  Кристал: ${data.crystal}`] }
+  ], 860, 28);
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(120, canvas.height - 130); ctx.lineTo(canvas.width - 120, canvas.height - 130); ctx.stroke();
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS CHAKRAS ENGINE // PERSONAL PROFILE", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS CHAKRAS ENGINE // PERSONAL PROFILE", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   let imageBase64;
   try { imageBase64 = canvas.toDataURL("image/png"); }
