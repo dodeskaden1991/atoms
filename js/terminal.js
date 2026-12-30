@@ -180,6 +180,7 @@ NUMEROLOGY COMMANDS
 CHAKRA COMMANDS
   /chakras\t\t\t\tList all 7 chakras
   /chakras &lt;name&gt;\t\tInfo about a chakra
+  /chakras &lt;name&gt; share\tGenerate chakra
   /chakras practice [topic]\t\tPractice or list of topics
   /chakras today\t\t\tChakra of the day (planetary)
   /chakras me &lt;name&gt; &lt;date&gt;\tPersonal chakra profile
