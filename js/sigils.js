@@ -1,7 +1,7 @@
 /* ===================================================================
    ATMOS SIGILS — Персонални сигили + Goetia справочник
    Команди: /sigil <намерение>, /sigil share, /sigil reverse,
-            /sigil goetia, /sigil goetia share, /sigil goetia <име>
+            /sigil goetia, /sigil goetia share, /sigil goetia <име или номер>
 =================================================================== */
 
 const SIGIL_STYLE = {
@@ -161,6 +161,13 @@ function findGoetia(query) {
   const list = window.atmosGoetia || [];
   const q = query.toLowerCase().trim();
   if (!q) return { found: null, suggestions: [] };
+
+  // По номер: 25, №25, #25
+  const num = q.match(/^(?:№|#)?\s*(\d+)$/);
+  if (num) {
+    const byNumber = list.find(d => d.number === Number(num[1]));
+    return { found: byNumber || null, suggestions: [] };
+  }
 
   // Точно по id или name
   for (const d of list) {
@@ -441,7 +448,7 @@ function sigilsMessage(cmd) {
       return "";
     }
 
-    // /sigil goetia <име>
+    // /sigil goetia <име или номер>
     return sigilGoetiaShow(rest);
   }
 
@@ -465,7 +472,7 @@ function sigilShowHelp() {
 GOETIA СПРАВОЧНИК (72 демона от Ars Goetia)
   /sigil goetia               Случаен демон (в main чата)
   /sigil goetia share         Случаен демон като картинка
-  /sigil goetia <име>         Детайли за конкретен демон
+  /sigil goetia <име или номер>         Детайли за конкретен демон
 
 Примери:
   /sigil Искам да намеря работа
@@ -558,7 +565,7 @@ async function sigilShare() {
     }
     const output = document.getElementById("terminalOutput");
     if (output) {
-      output.innerHTML += `\nНяма последен сигил за споделяне.\n\nИзползвай първо:\n  /sigil <намерение>\n  /sigil reverse <намерение>\n  /sigil goetia <име>\n`;
+      output.innerHTML += `\nНяма последен сигил за споделяне.\n\nИзползвай първо:\n  /sigil <намерение>\n  /sigil reverse <намерение>\n  /sigil goetia <име или номер>\n`;
       output.scrollTop = output.scrollHeight;
     }
     return;
@@ -680,7 +687,7 @@ async function sigilGoetiaShareRender(saved) {
 }
 
 /* =========================================================
-   /sigil goetia <име> — ДЕТАЙЛИ ЗА КОНКРЕТЕН ДЕМОН
+   /sigil goetia <име или номер> — ДЕТАЙЛИ ЗА КОНКРЕТЕН ДЕМОН
 ========================================================= */
 
 function sigilGoetiaShow(query) {
@@ -696,8 +703,12 @@ function sigilGoetiaShow(query) {
     result.suggestions.forEach(s => {
       out += `  • ${s.name} (№${s.number})\n`;
     });
-    out += `\nУпотреба: /sigil goetia <име>`;
+    out += `\nУпотреба: /sigil goetia <име или номер>`;
     return out;
+  }
+
+  if (/^(?:№|#)?\s*\d+$/.test(query.trim())) {
+    return `Няма дух с номер „${query}". Номерата са от 1 до 72.`;
   }
 
   // Нищо не намерихме — показваме първите няколко като пример
@@ -707,7 +718,7 @@ function sigilGoetiaShow(query) {
   samples.forEach(s => {
     out += `  • ${s.name} (№${s.number})\n`;
   });
-  out += `\nУпотреба: /sigil goetia <име>`;
+  out += `\nУпотреба: /sigil goetia <име или номер>`;
   return out;
 }
 
