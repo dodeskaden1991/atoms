@@ -945,8 +945,8 @@ function runesOutputImage(imageBase64, reading) {
    /runes share — ЕДНА РУНА
 ========================================================= */
 
-async function generateRuneCard() {
-  const rune = drawRandomRune();
+async function generateRuneCard(forced) {
+  const rune = forced || drawRandomRune();
   if (!rune) return "Грешка: липсват руни в runes_data.js";
 
   const S = RUNE_STYLE;

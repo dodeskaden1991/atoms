@@ -1124,6 +1124,7 @@ function numOutputImage(imageBase64, prefix, data) {
         meName: data.me.name,
         youName: data.you.name,
         score: data.result.score,
+        verdict: data.result.verdict,
         verdictText: window.NUM_COMPATIBILITY_TEXT?.[data.type]?.[data.result.verdict] || "",
         details: data.result.details,
         matches: data.result.matches || []

@@ -640,8 +640,8 @@ async function renderOghamReadingCard(reading) {
    /ogham share — ЕДНА БУКВА
 ========================================================= */
 
-async function generateOghamCard() {
-  const o = drawRandomOgham();
+async function generateOghamCard(forced) {
+  const o = forced || drawRandomOgham();
   if (!o) return "Грешка: липсват огам букви в ogham_data.js";
 
   const S = OGHAM_STYLE;

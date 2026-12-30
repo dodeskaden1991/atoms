@@ -729,8 +729,8 @@ async function renderTarotReadingCard(reading) {
    /tarot share — ЕДНА КАРТА
 ========================================================= */
 
-async function generateTarotCard() {
-  const card = drawRandomTarotCard();
+async function generateTarotCard(forced) {
+  const card = forced || drawRandomTarotCard();
   if (!card) return "Грешка: липсват карти в tarot_data.js";
 
   const S = TAROT_STYLE;

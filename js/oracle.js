@@ -33,6 +33,12 @@ function oracleSyncProfiles() {
 
 /* ---------- CONFIG ---------- */
 const ORACLE_CONFIG = {
+  story: {
+    icon: '✨', name: 'Стори',
+    commands: [
+      { label: '🖼️ Създай стори от мой текст', askQuestion: true, questionLabel: 'Текст за сторито', isTextarea: true, exec: q => generateStoryMessage(`/generate ${q}`) }
+    ]
+  },
   tarot: {
     icon: '🎴', name: 'Таро',
     commands: [
@@ -114,6 +120,11 @@ const ORACLE_CONFIG = {
         if (!localStorage.getItem('atmos_numerology_me')) return '⚠️ Попълни своите данни.';
         return numerologyMessage('/num today');
       }},
+      { label: 'Пълен анализ (втори човек)', exec: () => {
+        oracleSyncProfiles();
+        if (!localStorage.getItem('atmos_numerology_you')) return '⚠️ Попълни и втория човек.';
+        return numerologyMessage('/num you');
+      }},
       { label: '🖼️ Картинка на последното', exec: () => numShare() },
       { label: 'Изтрий моя профил', exec: () => {
         numClearProfile('atmos_numerology_me');
@@ -129,8 +140,8 @@ const ORACLE_CONFIG = {
     icon: '🕉', name: 'Чакри',
     commands: [
       { label: 'Списък на 7-те чакри', exec: () => chakrasMessage('/chakras') },
-      { label: 'Инфо за чакра', askQuestion: true, questionLabel: 'Име (напр. anahata, 4, heart)', exec: q => chakrasMessage(`/chakras ${q}`) },
-      { label: 'Практика по тема', askQuestion: true, questionLabel: 'Тема (напр. love, protection)', exec: q => chakrasMessage(`/chakras practice ${q}`) },
+      { label: 'Инфо за чакра', askQuestion: true, questionLabel: 'Име или номер – на български или английски (напр. анахата, сърце, heart, 4)', exec: q => chakrasMessage(`/chakras ${q}`) },
+      { label: 'Практика по тема', askQuestion: true, questionLabel: 'Тема – на български или английски (напр. любов, защита, love)', exec: q => chakrasMessage(`/chakras practice ${q}`) },
       { label: 'Чакра на деня', exec: () => chakrasMessage('/chakras today') },
       { label: 'Личен профил', exec: () => {
         oracleSyncProfiles();
@@ -152,7 +163,7 @@ const ORACLE_CONFIG = {
       { label: 'Обратен сигил (за отблъскване)', askQuestion: true, questionLabel: 'Намерение', exec: q => sigilGenerate(q, true) },
       { label: 'Случаен Goetia демон (в main)', exec: () => sigilGoetiaRandom() },
       { label: '🖼️ Случаен Goetia (картинка)', exec: () => sigilGoetiaShare() },
-      { label: 'Инфо за Goetia демон', askQuestion: true, questionLabel: 'Име (напр. bael, paimon)', exec: q => sigilGoetiaShow(q) },
+      { label: 'Инфо за Goetia демон', askQuestion: true, questionLabel: 'Име или номер (напр. bael, paimon, 25)', exec: q => sigilGoetiaShow(q) },
       { label: '🖼️ Повтори последния сигил', exec: () => sigilShare() }
     ]
   },
@@ -168,6 +179,11 @@ const ORACLE_CONFIG = {
     commands: [
       { label: 'ॐ Случайна мантра (в main чата)', exec: () => mantraRandom() },
       { label: '🖼️ Случайна мантра (картинка)', exec: () => mantraShare() },
+      { label: '🖼️ Конкретна мантра (картинка)', askQuestion: true, questionLabel: 'Име или част от него (напр. om, fehu)', exec: q => {
+        if (!q) return '⚠️ Въведи име на мантра.';
+        const res = findMantra(q);
+        return res.found ? mantraShare(res.found) : mantraShowByName(q);
+      }},
       { label: 'Инфо за мантра', askQuestion: true, questionLabel: 'Име (напр. om, gayatri)', exec: q => mantraShowByName(q) },
       { label: 'Практика по тема', askQuestion: true, questionLabel: 'Тема (напр. love, healing)', exec: q => mantraPractice(q) },
       { label: 'Списък с теми', exec: () => mantraShowThemes() }
@@ -186,6 +202,31 @@ const ORACLE_CONFIG = {
 };
 
 let currentOracle = null;
+
+/* ---------- PUBLISH ---------- */
+/* Публикува и добавя стаята в списъка – както прави истинският терминал */
+function oraclePublish(pushFn) {
+  let room = null;
+  const originalRef = db.ref;
+  db.ref = function(path) {
+    const ref = originalRef.apply(this, arguments);
+    if (path !== 'atmos_chat') return ref;
+    return { push: function(message) { room = message.room || null; return ref.push(message); } };
+  };
+  try { pushFn(); }
+  finally { db.ref = originalRef; }
+
+  if (room && room !== 'main') {
+    try {
+      const rooms = JSON.parse(localStorage.getItem('rooms') || '[]');
+      if (!rooms.includes(room)) {
+        rooms.push(room);
+        localStorage.setItem('rooms', JSON.stringify(rooms));
+      }
+    } catch (e) {}
+  }
+  return room;
+}
 
 /* ---------- INIT ---------- */
 document.addEventListener('DOMContentLoaded', function() {
@@ -216,14 +257,18 @@ document.addEventListener('DOMContentLoaded', function() {
   document.getElementById('oracleGenerateBtn').addEventListener('click', oracleExecute);
   document.getElementById('oraclePublishBtn').addEventListener('click', function() {
     if (typeof window.__oracleLastPush === 'function') {
-      window.__oracleLastPush();
+      const room = oraclePublish(window.__oracleLastPush);
       window.__oracleLastPush = null;
-      this.style.display = 'none';
       this.disabled = true;
+      if (room) {
+        this.textContent = '✅ Публикувано в #' + room;
+      } else {
+        this.style.display = 'none';
+      }
     }
   });
 
-  oracleSelect('tarot');
+  oracleSelect('story');
 });
 
 /* ---------- SELECT ---------- */
