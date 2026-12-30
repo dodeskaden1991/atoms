@@ -175,28 +175,50 @@ function mantraLevenshtein(a, b) {
   return matrix[b.length][a.length];
 }
 
+/* Без ударения, знаци и главни букви: „Oṃ Namaḥ Śivāya“ → „om namah shivaya“ */
+function mantraNormalize(text) {
+  return String(text || "")
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/ṛ/g, "ri").replace(/[śṣ]/g, "sh")
+    .normalize("NFD")
+    .replace(/([a-z])[\u0300-\u036f]+/g, "$1")   // само латиницата, за да остане „й“
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
+}
+
 function findMantra(query) {
   const mantras = window.atmosMantras || [];
   const q = query.toLowerCase().trim();
-  if (!q) return { found: null, suggestions: [] };
+  const nq = mantraNormalize(query);
+  if (!nq && !q) return { found: null, suggestions: [] };
 
-  // 1. Точно по id
-  for (const m of mantras) {
-    if (m.id.toLowerCase() === q) return { found: m, suggestions: [] };
+  const one = list => list.length === 1
+    ? { found: list[0], suggestions: [] }
+    : { found: null, suggestions: list.slice(0, 8) };
+
+  // 1. Точно по id, име, произношение или оригинален надпис
+  const fields = m => [m.id, m.name, m.transliteration, m.sanskrit];
+  const byName = mantras.filter(m => m.id.toLowerCase() === q || m.name.toLowerCase() === q);
+  if (byName.length === 1) return one(byName);
+
+  const exact = mantras.filter(m => fields(m).some(f => mantraNormalize(f) === nq));
+  if (exact.length) return one(exact);
+
+  if (nq) {
+    // 2. Начало или част от тях (цели поредни думи или част от дума)
+    const contains = mantras.filter(m => fields(m).some(f => mantraNormalize(f).includes(nq)));
+    if (contains.length) return one(contains);
+
+    // 3. Всички думи присъстват, в произволен ред (и по превод или божество)
+    const words = nq.split(" ");
+    const all = mantras.filter(m => {
+      const hay = mantraNormalize([...fields(m), m.translation, m.deity].join(" "));
+      return words.every(w => hay.includes(w));
+    });
+    if (all.length) return one(all);
   }
-
-  // 2. Точно по name
-  for (const m of mantras) {
-    if (m.name.toLowerCase() === q) return { found: m, suggestions: [] };
-  }
-
-  // 3. Частично съвпадение
-  const partial = mantras.filter(m =>
-    m.id.toLowerCase().includes(q) ||
-    m.name.toLowerCase().includes(q)
-  );
-  if (partial.length === 1) return { found: partial[0], suggestions: [] };
-  if (partial.length > 1) return { found: null, suggestions: partial.slice(0, 5) };
 
   // 4. Fuzzy
   const queryWords = q.split(/\s+/).filter(w => w.length >= 3);
@@ -248,6 +270,13 @@ function mantrasMessage(cmd) {
 
   // /mantra share
   if (sub === "share") {
+    const wanted = parts.slice(2).join(" ");
+    if (wanted) {
+      const res = findMantra(wanted);
+      if (!res.found) return mantraShowByName(wanted);
+      mantraShare(res.found);
+      return "";
+    }
     // Извикваме async функцията БЕЗ да я чакаме
     // Тя ще напише картинката сама в terminalOutput, когато е готова
     mantraShare();
@@ -467,22 +496,51 @@ function mantraPractice(theme) {
   return out;
 }
 
-/* =========================================================
-   /mantra share — async, пише директно в terminalOutput
-========================================================= */
-async function mantraShare() {
-  // Теглим СЛУЧАЙНА мантра (като /fortune share)
-  const m = drawRandomMantra();
+/* Най-едрият шрифт, при който текстът се побира по ширина и височина */
+function mantraFitBlock(ctx, text, style, maxSize, minSize, maxHeight, maxWidth) {
+  let size = maxSize + 1, lines, height;
+  do {
+    size--;
+    ctx.font = `${style} ${size}px serif`;
+    lines = mantraWrapText(ctx, text, maxWidth);
+    height = lines.length * size * 1.3;
+  } while (size > minSize && (height > maxHeight || lines.some(l => ctx.measureText(l).width > maxWidth)));
+  return { lines, size, height };
+}
 
-  if (!m) {
-    const output = document.getElementById("terminalOutput");
-    if (output) {
-      output.innerHTML += `\nГрешка: липсват мантри в базата.\n`;
-      output.scrollTop = output.scrollHeight;
-    }
-    return;
-  }
+/* Секции под заглавие, които запълват мястото до долната лента */
+function mantraDrawSections(ctx, sections, top, maxSize) {
+  const S = MANTRA_STYLE;
+  const width = ctx.canvas.width;
+  const bottom = ctx.canvas.height - 145;
+  const list = sections.filter(s => s.text);
+  let size = maxSize + 1, blocks, height;
+  do {
+    size--;
+    ctx.font = `${size}px serif`;
+    blocks = list.map(s => ({ title: s.title, lines: mantraWrapText(ctx, s.text, width - 190) }));
+    height = blocks.reduce((h, s) => h + 24 + size * 0.6 + s.lines.length * (size + 7), 0);
+  } while (top + height > bottom && size > 15);
 
+  const gap = Math.max(0, Math.min(34, (bottom - top - height) / blocks.length));
+  let y = top;
+  blocks.forEach(s => {
+    ctx.fillStyle = S.accent;
+    ctx.font = `bold 20px ${S.fontMono}`;
+    ctx.fillText(s.title, width / 2, y + 8);
+    y += 22 + size * 0.6;
+    ctx.fillStyle = S.textPrimary;
+    ctx.font = `${size}px serif`;
+    s.lines.forEach(line => {
+      ctx.fillText(line, width / 2, y);
+      y += size + 7;
+    });
+    y += 2 + gap;
+  });
+}
+
+/* Рисува картата и връща PNG – ползва се и от download.html */
+function mantraRenderCard(m) {
   const S = MANTRA_STYLE;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -503,7 +561,7 @@ async function mantraShare() {
   }
 
   const cx = canvas.width / 2;
-  const cy = 700;
+  const cy = 480;
   const radGrad = ctx.createRadialGradient(cx, cy, 50, cx, cy, 400);
   radGrad.addColorStop(0, "rgba(244, 162, 97, 0.30)");
   radGrad.addColorStop(0.5, "rgba(244, 162, 97, 0.10)");
@@ -539,82 +597,69 @@ async function mantraShare() {
   ctx.lineTo(canvas.width - 120, 195);
   ctx.stroke();
 
-  /* САНСКРИТ */
-  ctx.fillStyle = S.accentDeep;
-  ctx.font = `bold 90px serif`;
-  const sLines = mantraWrapText(ctx, m.sanskrit, canvas.width - 200, 3);
-  sLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 340 + i * 100);
-  });
+  const maxW = canvas.width - 180;
+  let y = 235;
+  const draw = (block, color, style) => {
+    ctx.fillStyle = color;
+    ctx.font = `${style} ${block.size}px serif`;
+    block.lines.forEach(line => {
+      ctx.fillText(line, canvas.width / 2, y + block.size * 0.65);
+      y += block.size * 1.3;
+    });
+  };
 
-  /* ТРАНСЛИТЕРАЦИЯ */
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 32px ${S.fontHead}`;
-  const tLines = mantraWrapText(ctx, m.transliteration, canvas.width - 200, 3);
-  tLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 680 + i * 40);
-  });
-
-  /* ПРЕВОД */
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 26px ${S.fontMono}`;
-  ctx.fillText("ПРЕВОД", canvas.width / 2, 900);
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 28px ${S.fontHead}`;
-  const tbgLines = mantraWrapText(ctx, `„${m.translation}"`, canvas.width - 200, 4);
-  tbgLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 950 + i * 38);
-  });
+  draw(mantraFitBlock(ctx, m.sanskrit, "bold", 90, 30, 420, maxW), S.accentDeep, "bold");
+  y += 30;
+  draw(mantraFitBlock(ctx, m.transliteration, "italic", 36, 24, 240, maxW), S.textPrimary, "italic");
+  y += 30;
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(200, 1160);
-  ctx.lineTo(canvas.width - 200, 1160);
-  ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(200, y); ctx.lineTo(canvas.width - 200, y); ctx.stroke();
 
-  /* SUMMARY */
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `26px ${S.fontHead}`;
-  const summLines = mantraWrapText(ctx, m.summary, canvas.width - 200, 5);
-  summLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, 1230 + i * 40);
-  });
-
-  /* ПОЛЗИ */
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("✨ ПОЛЗИ", canvas.width / 2, 1500);
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `italic 24px ${S.fontHead}`;
-  ctx.fillText(m.benefit, canvas.width / 2, 1550);
-
-  ctx.fillStyle = S.textMuted;
-  ctx.font = `20px ${S.fontMono}`;
-  ctx.fillText(`🔔 ${m.repetitions}`, canvas.width / 2, 1620);
+  mantraDrawSections(ctx, [
+    { title: "ПРЕВОД", text: m.translation ? `„${m.translation}“` : "" },
+    { title: "ЗНАЧЕНИЕ", text: m.meaning || m.summary },
+    { title: "ПОДРОБНО", text: m.detailed },
+    { title: "✨ ПОЛЗИ", text: m.benefit },
+    { title: "🔔 ПРАКТИКА", text: `${m.deity ? m.deity + "  •  " : ""}${m.repetitions}` }
+  ], y + 40, 32);
 
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(120, canvas.height - 130);
-  ctx.lineTo(canvas.width - 120, canvas.height - 130);
-  ctx.stroke();
-
+  ctx.beginPath(); ctx.moveTo(120, canvas.height - 130); ctx.lineTo(canvas.width - 120, canvas.height - 130); ctx.stroke();
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS MANTRAS ENGINE // SACRED SOUND", canvas.width / 2, canvas.height - 90);
-
+  ctx.fillText("ATMOS MANTRAS ENGINE // SACRED SOUND", canvas.width / 2, canvas.height - 105);
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
+  return canvas.toDataURL("image/png");
+}
+
+/* =========================================================
+   /mantra share — async, пише директно в terminalOutput
+========================================================= */
+async function mantraShare(chosen) {
+  // Без име – СЛУЧАЙНА мантра (като /fortune share)
+  const m = chosen || drawRandomMantra();
+
+  if (!m) {
+    const output = document.getElementById("terminalOutput");
+    if (output) {
+      output.innerHTML += `\nГрешка: липсват мантри в базата.\n`;
+      output.scrollTop = output.scrollHeight;
+    }
+    return;
+  }
+
+  const S = MANTRA_STYLE;
   let imageBase64;
   try {
-    imageBase64 = canvas.toDataURL("image/png");
+    imageBase64 = mantraRenderCard(m);
   } catch (e) {
     const output = document.getElementById("terminalOutput");
     if (output) {
-      output.innerHTML += `\nГрешка: canvas е замърсен от CORS.\n`;
+      output.innerHTML += `\nГрешка: картинката не можа да се генерира.\n`;
       output.scrollTop = output.scrollHeight;
     }
     return;
@@ -634,6 +679,7 @@ async function mantraShare() {
         tradition: m.tradition,
         deity: m.deity,
         meaning: m.meaning,
+        detailed: m.detailed,
         summary: m.summary,
         benefit: m.benefit,
         repetitions: m.repetitions
