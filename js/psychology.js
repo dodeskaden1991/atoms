@@ -1207,7 +1207,51 @@ async function psycheRenderCard(data) {
   // ИЗОБРАЖЕНИЕ
   const imgY = 230;
   const imgMaxW = canvas.width - 200;
-  const imgMaxH = 900;
+
+  const maxModels = 6;
+
+  const displayModels = [];
+
+  if (data.combined && data.combined.length > 0) {
+    for (const c of data.combined) {
+      displayModels.push({
+        name: psycheComboMark(c) + ' ' + c.name,
+        weight: c.weight,
+        category: c.category
+      });
+    }
+  }
+
+  if (data.standaloneBasic && data.standaloneBasic.length > 0) {
+    for (const s of data.standaloneBasic) {
+      if (displayModels.length >= maxModels) break;
+      const basicModel = (data.basic || []).find(b => b.id === s.id);
+      displayModels.push({
+        name: s.name,
+        weight: s.weight,
+        category: basicModel ? basicModel.category : s.category
+      });
+    }
+  }
+
+  const basic = displayModels.slice(0, maxModels);
+
+  /* Разпределение на мястото: първо текстът, останалото е за картинката */
+  const bottomLimit = canvas.height - 150;
+  const lineH = 42;
+  const modelsH = 60 + (basic.length ? 40 + basic.length * lineH : 0);
+  let textSize = 27, sumLines = [], advLines = [], textH = 0, room = 0;
+  do {
+    textSize--;
+    ctx.font = `${textSize}px ${S.fontHead}`;
+    sumLines = data.summaryText ? psycheWrapText(ctx, data.summaryText, canvas.width - 220) : [];
+    ctx.font = `italic ${textSize}px ${S.fontHead}`;
+    advLines = data.adviceText ? psycheWrapText(ctx, data.adviceText, canvas.width - 220) : [];
+    textH = (sumLines.length ? 135 + sumLines.length * (textSize + 10) : 0) +
+            (advLines.length ? 85 + advLines.length * (textSize + 10) : 0);
+    room = bottomLimit - imgY - modelsH - textH;
+  } while (room < 700 && textSize > 18);
+  const imgMaxH = Math.max(420, Math.min(900, room));
   const imgLeftX = (canvas.width - imgMaxW) / 2;
 
   const sel = data.layerSelection || { type: 'none', layers: [] };
@@ -1238,7 +1282,7 @@ async function psycheRenderCard(data) {
       ctx.globalAlpha = layer.opacity !== undefined ? layer.opacity : 1.0;
       ctx.drawImage(img, dx, imgY, dw, dh);
 
-      if (i === 0) {
+      if (actualImgH === 0) {
         actualImgH = dh;
         actualImgW = dw;
         actualImgX = dx;
@@ -1313,48 +1357,39 @@ async function psycheRenderCard(data) {
   }
 
   // МОДЕЛИ
-  let yCursor = imgY + actualImgH + 60;
-  const maxModels = 6;
+  const sections = (basic.length ? 1 : 0) + (sumLines.length ? 1 : 0) + (advLines.length ? 1 : 0);
+  const spare = bottomLimit - (imgY + actualImgH + modelsH + textH);
+  const gap = Math.max(0, Math.min(45, spare / Math.max(1, sections)));
 
-  const displayModels = [];
+  let yCursor = imgY + actualImgH + 60 + gap / 2;
 
-  if (data.combined && data.combined.length > 0) {
-    for (const c of data.combined) {
-      displayModels.push({
-        name: psycheComboMark(c) + ' ' + c.name,
-        weight: c.weight,
-        category: c.category
-      });
-    }
+  const divider = () => {
+    ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(120, yCursor);
+    ctx.lineTo(canvas.width - 120, yCursor);
+    ctx.stroke();
+  };
+
+  if (basic.length) {
+    ctx.fillStyle = S.accent;
+    ctx.font = `bold 22px ${S.fontMono}`;
+    ctx.fillText("АКТИВИРАНИ МОДЕЛИ", canvas.width / 2, yCursor);
+    yCursor += 40;
   }
 
-  if (data.standaloneBasic && data.standaloneBasic.length > 0) {
-    for (const s of data.standaloneBasic) {
-      if (displayModels.length >= maxModels) break;
-      const basicModel = (data.basic || []).find(b => b.id === s.id);
-      displayModels.push({
-        name: s.name,
-        weight: s.weight,
-        category: basicModel ? basicModel.category : s.category
-      });
-    }
-  }
-
-  const basic = displayModels.slice(0, maxModels);
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("АКТИВИРАНИ МОДЕЛИ", canvas.width / 2, yCursor);
-  yCursor += 40;
-
-  const barMaxW = 500;
+  const barMaxW = 720;
   const barX = (canvas.width - barMaxW) / 2;
   const barH = 14;
-  const lineH = 42;
 
   for (const m of basic) {
+    // дългите имена се смаляват, за да не застъпват оценката
+    let nameSize = 22;
+    do {
+      nameSize--;
+      ctx.font = `bold ${nameSize}px ${S.fontHead}`;
+    } while (ctx.measureText(m.name).width > barMaxW - 70 && nameSize > 13);
     ctx.fillStyle = S.textPrimary;
-    ctx.font = `bold 20px ${S.fontHead}`;
     ctx.textAlign = "left";
     ctx.fillText(m.name, barX, yCursor);
 
@@ -1366,66 +1401,39 @@ async function psycheRenderCard(data) {
     ctx.textAlign = "left";
     const barFillW = Math.min(barMaxW, Math.max(0, (m.weight / 10) * barMaxW));
     ctx.fillStyle = "rgba(78, 205, 196, 0.15)";
-    ctx.fillRect(barX, yCursor + 8, barMaxW, barH);
+    ctx.fillRect(barX, yCursor + 14, barMaxW, barH - 4);
 
     let barColor = S.accent;
     if (m.category === 'shadow') barColor = S.accentRed;
     else if (m.category === 'light') barColor = S.accentDeep;
 
     ctx.fillStyle = barColor;
-    ctx.fillRect(barX, yCursor + 8, barFillW, barH);
+    ctx.fillRect(barX, yCursor + 14, barFillW, barH - 4);
 
     yCursor += lineH;
   }
   ctx.textAlign = "center";
 
-  // ОБОБЩЕНИЕ
-  yCursor += 20;
-  ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(120, yCursor);
-  ctx.lineTo(canvas.width - 120, yCursor);
-  ctx.stroke();
-  yCursor += 45;
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 22px ${S.fontMono}`;
-  ctx.fillText("ОБОБЩЕНИЕ", canvas.width / 2, yCursor);
-  yCursor += 40;
-
-  ctx.fillStyle = S.textPrimary;
-  ctx.font = `22px ${S.fontHead}`;
-
-  const summaryText = data.summaryText || "";
-  const sumLines = psycheWrapText(ctx, summaryText, canvas.width - 220, 5);
-  sumLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, yCursor + i * 32);
-  });
-  yCursor += sumLines.length * 32 + 30;
-
-  // СЪВЕТ
-  if (yCursor < canvas.height - 250) {
-    ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(120, yCursor);
-    ctx.lineTo(canvas.width - 120, yCursor);
-    ctx.stroke();
+  const block = (title, lines, color, style) => {
+    if (!lines.length) return;
+    yCursor += gap;
+    divider();
     yCursor += 45;
-
-    ctx.fillStyle = S.accentDeep;
+    ctx.fillStyle = color;
     ctx.font = `bold 22px ${S.fontMono}`;
-    ctx.fillText("СЪВЕТ", canvas.width / 2, yCursor);
+    ctx.fillText(title, canvas.width / 2, yCursor);
     yCursor += 40;
-
     ctx.fillStyle = S.textPrimary;
-    ctx.font = `italic 22px ${S.fontHead}`;
-
-    const adviceText = data.adviceText || "";
-    const advLines = psycheWrapText(ctx, adviceText, canvas.width - 220, 4);
-    advLines.forEach((line, i) => {
-      ctx.fillText(line, canvas.width / 2, yCursor + i * 32);
+    ctx.font = `${style}${textSize}px ${S.fontHead}`;
+    lines.forEach(line => {
+      ctx.fillText(line, canvas.width / 2, yCursor);
+      yCursor += textSize + 10;
     });
-  }
+  };
+
+  yCursor += 20 - (basic.length ? 0 : 40);
+  block("ОБОБЩЕНИЕ", sumLines, S.accent, "");
+  block("СЪВЕТ", advLines, S.accentDeep, "italic ");
 
   // FOOTER
   ctx.strokeStyle = S.accentSoft; ctx.lineWidth = 1;
@@ -1436,11 +1444,11 @@ async function psycheRenderCard(data) {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("ATMOS PSYCHE ENGINE // FREUD + JUNG + ADLER", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS PSYCHE ENGINE // FREUD + JUNG + ADLER", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   try {
     return canvas.toDataURL("image/png");
