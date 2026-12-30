@@ -211,6 +211,161 @@ function findGoetia(query) {
 }
 
 /* =========================================================
+   ПЕЧАТ: ключова дума, надпис в кръг, симетрична фигура
+========================================================= */
+
+const SIGIL_STOPWORDS = new Set(("искам да се ми ме ти те си ще за на в във и с със от по до при че не но или моя моят моето моите свой своя " +
+  "съм бъде бъда имам имаме намеря получа стане този тази това много the to a an and my me i want be of in for").split(" "));
+
+function sigilKeyWord(text) {
+  const words = (text.match(/[A-Za-zА-Яа-яЁё]+/g) || []);
+  const useful = words.filter(w => !SIGIL_STOPWORDS.has(w.toLowerCase()));
+  const best = (useful.length ? useful : words).reduce((a, b) => b.length > a.length ? b : a, "");
+  return best.toUpperCase().slice(0, 18);
+}
+
+/* Думата се повтаря равномерно по целия кръг */
+function sigilRingText(ctx, word, cx, cy, radius, size, color) {
+  const unit = [...word, " ", "✠", " "];
+  const times = Math.max(1, Math.round((2 * Math.PI * radius) / (unit.length * size * 0.95)));
+  const chars = [];
+  for (let i = 0; i < times; i++) chars.push(...unit);
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.font = `bold ${size}px serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  chars.forEach((ch, i) => {
+    const a = (i / chars.length) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx + radius * Math.sin(a), cy - radius * Math.cos(a));
+    ctx.rotate(a);
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+function sigilCircle(ctx, x, y, r, width, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function sigilSealFrame(ctx, cx, cy, radius, word, color, soft) {
+  sigilCircle(ctx, cx, cy, radius, 5, color);
+  sigilCircle(ctx, cx, cy, radius - 14, 2, soft);
+  sigilRingText(ctx, word, cx, cy, radius - 46, 34, color);
+  sigilCircle(ctx, cx, cy, radius - 78, 2, soft);
+  sigilCircle(ctx, cx, cy, radius - 90, 4, color);
+}
+
+/* Огледално симетрична фигура; при обратен сигил е обърната надолу */
+function sigilDrawFigure(ctx, numbers, cx, cy, scale, isReverse) {
+  const S = SIGIL_STYLE;
+  const max = Math.max(...numbers, 26);
+  // най-много 8 върха (за чист печат), взети равномерно от всички букви
+  const picked = numbers.length <= 8 ? numbers
+    : Array.from({ length: 8 }, (_, k) => numbers[Math.round(k * (numbers.length - 1) / 7)]);
+  const pts = picked.map((n, i) => ({
+    x: 45 + ((i * 4 + n * 3) % 9) * 27,
+    y: ((n - 1) / (max - 1) - 0.5) * 420
+  }));
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, isReverse ? -scale : scale);
+  ctx.strokeStyle = S.accent;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const line = (x1, y1, x2, y2) => {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  };
+  const ring = (x, y, r) => {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  };
+
+  ctx.lineWidth = 6;
+  line(0, -250, 0, 235);              // централна ос
+  ring(0, -270, 20);                  // горен край
+  ctx.beginPath(); ctx.arc(0, 270, 36, Math.PI * 1.1, Math.PI * 1.9, false); ctx.stroke();
+
+  [1, -1].forEach(side => {
+    ctx.beginPath();
+    ctx.moveTo(0, pts[0].y * 0.6);
+    pts.forEach(p => ctx.lineTo(side * p.x, p.y));
+    ctx.lineTo(0, pts[pts.length - 1].y * 0.6);
+    ctx.stroke();
+
+    ring(side * (pts[0].x + 14), pts[0].y, 14);
+    const last = pts[pts.length - 1];
+    line(side * last.x, last.y - 24, side * last.x, last.y + 24);
+  });
+
+  const mid = pts[Math.floor(pts.length / 2)].y;
+  ctx.lineWidth = 4;
+  line(-275, mid, 275, mid);          // напречна греда с кръстове в краищата
+  [-275, 275].forEach(x => line(x, mid - 22, x, mid + 22));
+  ring(0, mid, 30);
+  ctx.restore();
+}
+
+/* Секции под заглавие: най-едрият шрифт, при който всичко се побира */
+function sigilDrawSections(ctx, sections, top, maxSize, headColor, textColor) {
+  const width = ctx.canvas.width;
+  const bottom = ctx.canvas.height - 145;
+  let size = maxSize + 1, blocks, height;
+  do {
+    size--;
+    ctx.font = `${size}px serif`;
+    blocks = sections.map(s => ({
+      title: s.title,
+      lines: s.lines.filter(Boolean).reduce((all, t) => all.concat(sigilWrapText(ctx, t, width - 180)), [])
+    }));
+    height = blocks.reduce((h, s) => h + 24 + size * 0.6 + s.lines.length * (size + 6), 0);
+  } while (top + height > bottom && size > 14);
+
+  const gap = Math.max(0, Math.min(30, (bottom - top - height) / blocks.length));
+  let y = top;
+  blocks.forEach(s => {
+    ctx.fillStyle = headColor;
+    ctx.font = `bold 19px monospace`;
+    ctx.fillText(s.title, width / 2, y + 8);
+    y += 22 + size * 0.6;
+    ctx.fillStyle = textColor;
+    ctx.font = `${size}px serif`;
+    s.lines.forEach(line => {
+      ctx.fillText(line, width / 2, y);
+      y += size + 6;
+    });
+    y += 2 + gap;
+  });
+}
+
+/* Традиционни съответствия на ранга и декан по по-късната традиция */
+function goetiaDetails(d) {
+  const ranks = {
+    King: ["Крал", "Слънце", "злато"], Duke: ["Херцог", "Венера", "мед"],
+    Prince: ["Принц", "Юпитер", "калай"], Marquis: ["Маркиз", "Луна", "сребро"],
+    President: ["Президент", "Меркурий", "живак"], Earl: ["Граф", "Марс", "мед и сребро"],
+    Knight: ["Рицар", "Сатурн", "олово"]
+  };
+  const signs = ["Овен", "Телец", "Близнаци", "Рак", "Лъв", "Дева", "Везни", "Скорпион", "Стрелец", "Козирог", "Водолей", "Риби"];
+  const i = (d.number - 1) % 36;
+  const deg = (i % 3) * 10;
+  const [rank, planet, metal] = ranks[d.rank] || [d.rank, "—", "—"];
+  return {
+    rank,
+    planet,
+    metal,
+    decan: `${signs[Math.floor(i / 3)]} ${deg}°–${deg + 10}° (${d.number <= 36 ? "дневен" : "нощен"})`
+  };
+}
+
+/* =========================================================
    АЛГОРИТЪМ ЗА ПЕРСОНАЛЕН СИГИЛ
 ========================================================= */
 
@@ -241,70 +396,6 @@ function sigilPrepareIntention(text) {
   }
 
   return { text: cleaned, letters: unique, numbers: numbers };
-}
-
-function sigilBuildPoints(numbers, cx, cy, radius) {
-  const points = [];
-  const isCyrillic = Math.max(...numbers) > 26;
-
-  for (let i = 0; i < numbers.length; i++) {
-    const n = numbers[i];
-    const maxN = isCyrillic ? 30 : 26;
-    const angle = (n * 2 * Math.PI) / maxN;
-    const length = radius * (0.35 + (n / maxN) * 0.6);
-    const x = cx + length * Math.cos(angle);
-    const y = cy + length * Math.sin(angle);
-    points.push({ x, y });
-  }
-
-  return points;
-}
-
-function sigilDrawGeometry(ctx, points, cx, cy, isReverse) {
-  if (points.length === 0) return;
-
-  const S = SIGIL_STYLE;
-
-  // Главни линии
-  ctx.strokeStyle = S.accent;
-  ctx.lineWidth = 4;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(points[i].x, points[i].y);
-  }
-  ctx.stroke();
-
-  // Затваряща линия към центъра
-  ctx.strokeStyle = "rgba(212, 175, 55, 0.4)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(points[points.length - 1].x, points[points.length - 1].y);
-  ctx.lineTo(cx, cy);
-  ctx.stroke();
-
-  // Точки във всеки връх
-  ctx.fillStyle = S.accentDeep;
-  for (const p of points) {
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Централна точка
-  ctx.fillStyle = "#fff8dc";
-  ctx.beginPath();
-  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = S.accent;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 12, 0, Math.PI * 2);
-  ctx.stroke();
 }
 
 /* =========================================================
@@ -443,6 +534,7 @@ async function sigilGenerate(intention, isReverse) {
       intention: intention,
       letters: prepared.letters,
       numbers: prepared.numbers,
+      keyword: sigilKeyWord(intention),
       id: id,
       isReverse: isReverse
     },
@@ -488,6 +580,7 @@ async function sigilShare() {
         intention: last.intention,
         letters: last.prepared.letters,
         numbers: last.prepared.numbers,
+        keyword: sigilKeyWord(last.intention),
         id: last.id,
         isReverse: last.type === "reverse"
       },
@@ -513,6 +606,7 @@ function sigilGoetiaRandom() {
   out += `👑 Ранг: ${d.rank} • ${d.legions} легиона\n\n`;
   out += `👁 Форма: ${d.appearance}\n\n`;
   out += `⚡ Сили: ${d.powers}\n\n`;
+  out += `🜍 Смисъл: ${d.meaning || ""}\n\n`;
   out += `📖 ${d.description}\n`;
 
       sigilSaveLast({ type: "goetia", demon: d, date: sigilGetDateStr() });
@@ -553,7 +647,8 @@ async function sigilGoetiaShare() {
   await sigilGoetiaShareRender(d);
 }
 
-async function sigilGoetiaShareRender(demon) {
+async function sigilGoetiaShareRender(saved) {
+  const demon = (window.atmosGoetia || []).find(x => x.id === saved.id) || saved;
   const imageBase64 = await sigilRenderGoetiaCard(demon);
   if (!imageBase64) {
     const output = document.getElementById("terminalOutput");
@@ -575,7 +670,10 @@ async function sigilGoetiaShareRender(demon) {
       appearance: demon.appearance,
       powers: demon.powers,
       description: demon.description,
-      sigilUrl: demon.sigilUrl
+      sigilUrl: demon.sigilUrl,
+      meaning: demon.meaning,
+      angel: demon.angel,
+      details: goetiaDetails(demon)
     },
     date: sigilGetDateStr()
   });
@@ -631,6 +729,11 @@ function sigilGoetiaShowDetail(d) {
 
   out += `━━━ СИЛИ ━━━\n`;
   out += `${d.powers}\n\n`;
+
+  const info = goetiaDetails(d);
+  out += `━━━ СМИСЪЛ (съвременен прочит) ━━━\n${d.meaning || ""}\n\n`;
+  out += `━━━ СЪОТВЕТСТВИЯ ━━━\n`;
+  out += `Планета: ${info.planet} • Метал: ${info.metal}\nДекан: ${info.decan}\nПротивостоящ ангел: ${d.angel || "—"}\n\n`;
 
   out += `━━━ ОПИСАНИЕ ━━━\n`;
   out += `${d.description}\n\n`;
@@ -705,47 +808,22 @@ async function sigilRenderPersonalCard(data) {
     ctx.fillText(line, canvas.width / 2, intentStartY + i * 38);
   });
 
-  /* ДВОЕН КРЪГ */
+  /* ПЕЧАТЪТ */
   const cx = canvas.width / 2;
-  const cy = 960;
-  const outerRadius = 400;
-  const innerRadius = 360;
+  const cy = 850;
+  const word = sigilKeyWord(data.intention) || data.prepared.letters.join("");
+  sigilSealFrame(ctx, cx, cy, 470, word, S.accent, S.accentSoft);
+  sigilDrawFigure(ctx, data.prepared.numbers, cx, cy, 1, data.type === "reverse");
 
-  ctx.strokeStyle = S.accent;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx, cy, outerRadius, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = S.accentSoft;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, innerRadius, 0, Math.PI * 2);
-  ctx.stroke();
-
-  /* ЛЕКИ ДЕКОРАТИВНИ ТОЧКИ ПО ВЪНШНИЯ КРЪГ */
-  ctx.fillStyle = S.accent;
-  for (let i = 0; i < 12; i++) {
-    const angle = (i / 12) * Math.PI * 2;
-    const px = cx + outerRadius * Math.cos(angle);
-    const py = cy + outerRadius * Math.sin(angle);
-    ctx.beginPath();
-    ctx.arc(px, py, 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  /* СИГИЛЪТ — построяваме точките */
-  const points = sigilBuildPoints(data.prepared.numbers, cx, cy, innerRadius * 0.85);
-  sigilDrawGeometry(ctx, points, cx, cy, data.type === "reverse");
-
-  /* ДОЛЕН НАДПИС */
-  ctx.fillStyle = S.textMuted;
-  ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("✦ ATMOS SIGIL ENGINE ✦", canvas.width / 2, 1520);
-
-  ctx.fillStyle = S.accent;
-  ctx.font = `bold 20px ${S.fontMono}`;
-  ctx.fillText(`${data.date} // ${data.id}`, canvas.width / 2, 1560);
+  /* ОПИСАНИЕ ПОД ПЕЧАТА */
+  sigilDrawSections(ctx, [
+    { title: "КЛЮЧОВА ДУМА", lines: [word] },
+    { title: "БУКВИ НА НАМЕРЕНИЕТО", lines: [data.prepared.letters.join(" · ")] },
+    { title: "КАК ДА РАБОТИШ С НЕГО", lines: [data.type === "reverse"
+      ? "Гледай печата спокойно и си представи как това, което отблъскваш, се отдалечава. После го изтрий или прибери и насочи вниманието си другаде."
+      : "Гледай печата спокойно 1–2 минути, без да повтаряш желанието наум. После го прибери и направи една реална крачка към целта."] },
+    { title: `${data.date} // ${data.id}`, lines: [] }
+  ], 1350, 28, S.accent, S.textPrimary);
 
   /* FOOTER */
   ctx.strokeStyle = S.accentSoft;
@@ -757,11 +835,11 @@ async function sigilRenderPersonalCard(data) {
 
   ctx.fillStyle = S.textMuted;
   ctx.font = `18px ${S.fontMono}`;
-  ctx.fillText("GEOMETRIC SIGIL GENERATOR", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("GEOMETRIC SIGIL GENERATOR", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = S.accent;
   ctx.font = `bold 22px ${S.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   /* ЕКСПОРТ */
   try {
@@ -830,10 +908,13 @@ async function sigilRenderGoetiaCard(d) {
   ctx.lineTo(canvas.width - 120, 195);
   ctx.stroke();
 
-  /* СИГИЛ ИЗОБРАЖЕНИЕ */
-  const sigilImgY = 260;
-  const sigilImgSize = 500;
+  /* ПЕЧАТ: сигилът в кръг с името */
+  const cx = canvas.width / 2;
+  const cy = 565;
+  const sealRadius = 345;
+  sigilSealFrame(ctx, cx, cy, sealRadius, d.name.toUpperCase(), G.border, G.accent);
 
+  const sigilImgSize = 350;
   try {
     const img = await new Promise((resolve, reject) => {
       const i = new Image();
@@ -842,69 +923,30 @@ async function sigilRenderGoetiaCard(d) {
       i.onerror = () => reject(new Error("load-failed"));
       i.src = d.sigilUrl;
     });
-
-    // Рамка около сигнала
-    ctx.fillStyle = "rgba(139, 0, 0, 0.05)";
-    ctx.fillRect(canvas.width / 2 - sigilImgSize / 2 - 10, sigilImgY - 10, sigilImgSize + 20, sigilImgSize + 20);
-    ctx.strokeStyle = G.border;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(canvas.width / 2 - sigilImgSize / 2 - 10, sigilImgY - 10, sigilImgSize + 20, sigilImgSize + 20);
-
-    // Напасваме изображението
-    const imgRatio = img.width / img.height;
-    let dw, dh;
-    if (imgRatio > 1) {
-      dw = sigilImgSize;
-      dh = sigilImgSize / imgRatio;
-    } else {
-      dh = sigilImgSize;
-      dw = sigilImgSize * imgRatio;
-    }
-    const dx = canvas.width / 2 - dw / 2;
-    const dy = sigilImgY + (sigilImgSize - dh) / 2;
-    ctx.drawImage(img, dx, dy, dw, dh);
+    const k = sigilImgSize / Math.max(img.width, img.height);
+    ctx.drawImage(img, cx - img.width * k / 2, cy - img.height * k / 2, img.width * k, img.height * k);
   } catch (e) {
-    // Fallback — показваме текстово съобщение
     ctx.fillStyle = G.border;
     ctx.font = `bold 24px ${G.fontMono}`;
-    ctx.fillText("[ сигналът не се зареди ]", canvas.width / 2, sigilImgY + sigilImgSize / 2);
+    ctx.fillText("[ сигилът не се зареди ]", cx, cy);
   }
 
-  /* ИМЕ НА ДЕМОНА */
-  const nameY = sigilImgY + sigilImgSize + 80;
+  /* ИМЕ И РАНГ */
+  const info = goetiaDetails(d);
   ctx.fillStyle = G.textDark;
-  ctx.font = `bold 68px ${G.fontHead}`;
-  ctx.fillText(d.name, canvas.width / 2, nameY);
+  ctx.font = `bold 62px ${G.fontHead}`;
+  ctx.fillText(d.name, cx, 970);
 
-  /* РАНГ И ЛЕГИОНИ */
   ctx.fillStyle = G.textRed;
-  ctx.font = `bold 26px ${G.fontMono}`;
-  ctx.fillText(`${d.rank.toUpperCase()} • ${d.legions} LEGIONS`, canvas.width / 2, nameY + 55);
+  ctx.font = `bold 24px ${G.fontMono}`;
+  ctx.fillText(`${info.rank.toUpperCase()} • ${d.legions} ЛЕГИОНА`, cx, 1025);
 
-  /* ФОРМА */
-  ctx.fillStyle = G.border;
-  ctx.font = `bold 20px ${G.fontMono}`;
-  ctx.fillText("ФОРМА", canvas.width / 2, nameY + 115);
-
-  ctx.fillStyle = G.textDark;
-  ctx.font = `italic 24px ${G.fontHead}`;
-  const appLines = sigilWrapText(ctx, d.appearance, canvas.width - 200, 3);
-  appLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, nameY + 155 + i * 32);
-  });
-
-  /* СИЛИ */
-  const powersY = nameY + 155 + appLines.length * 32 + 40;
-  ctx.fillStyle = G.border;
-  ctx.font = `bold 20px ${G.fontMono}`;
-  ctx.fillText("СИЛИ", canvas.width / 2, powersY);
-
-  ctx.fillStyle = G.textDark;
-  ctx.font = `22px ${G.fontHead}`;
-  const powerLines = sigilWrapText(ctx, d.powers, canvas.width - 200, 4);
-  powerLines.forEach((line, i) => {
-    ctx.fillText(line, canvas.width / 2, powersY + 40 + i * 30);
-  });
+  sigilDrawSections(ctx, [
+    { title: "СЪОТВЕТСТВИЯ", lines: [`${info.planet} • ${info.metal} • ${info.decan}`, `Противостоящ ангел: ${d.angel || "—"}`] },
+    { title: "СМИСЪЛ", lines: [d.meaning] },
+    { title: "СИЛИ ПО ГРИМОАРА", lines: [d.powers] },
+    { title: "ФОРМА", lines: [d.appearance] }
+  ], 1065, 33, G.border, G.textDark);
 
   /* FOOTER */
   ctx.strokeStyle = G.border;
@@ -916,11 +958,11 @@ async function sigilRenderGoetiaCard(d) {
 
   ctx.fillStyle = G.textRed;
   ctx.font = `18px ${G.fontMono}`;
-  ctx.fillText("ATMOS GOETIA ENGINE // ARS GOETIA", canvas.width / 2, canvas.height - 90);
+  ctx.fillText("ATMOS GOETIA ENGINE // ARS GOETIA", canvas.width / 2, canvas.height - 105);
 
   ctx.fillStyle = G.border;
   ctx.font = `bold 22px ${G.fontHead}`;
-  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 55);
+  ctx.fillText("dodeskaden1991.github.io/atoms/", canvas.width / 2, canvas.height - 76);
 
   /* ЕКСПОРТ */
   try {
