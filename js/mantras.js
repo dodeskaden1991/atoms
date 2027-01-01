@@ -188,6 +188,14 @@ function mantraNormalize(text) {
     .trim();
 }
 
+/* Кирилица → латиница, за да се намира „гаятри“ или „шива“ */
+const MANTRA_TRANSLIT = { а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "j", з: "z", и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sht", ъ: "a", ь: "y", ю: "yu", я: "ya" };
+
+function mantraLoose(text) {
+  return mantraNormalize(text).replace(/дж/g, "j").replace(/[а-я]/g, ch => MANTRA_TRANSLIT[ch] || ch)
+    .replace(/ch/g, "c").replace(/w/g, "v").replace(/(.)\1+/g, "$1");
+}
+
 function findMantra(query) {
   const mantras = window.atmosMantras || [];
   const q = query.toLowerCase().trim();
@@ -218,6 +226,16 @@ function findMantra(query) {
       return words.every(w => hay.includes(w));
     });
     if (all.length) return one(all);
+
+    // 4. Същото, но написано на кирилица
+    if (/[а-я]/.test(nq)) {
+      const lw = mantraLoose(query).split(" ");
+      const cyr = mantras.filter(m => {
+        const hay = mantraLoose([m.name, m.transliteration, m.id].join(" "));
+        return lw.every(w => hay.includes(w));
+      });
+      if (cyr.length) return one(cyr);
+    }
   }
 
   // 4. Fuzzy

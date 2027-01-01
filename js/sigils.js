@@ -679,6 +679,8 @@ async function sigilGoetiaShareRender(saved) {
       description: demon.description,
       sigilUrl: demon.sigilUrl,
       meaning: demon.meaning,
+      lore: demon.lore,
+      otherNames: demon.otherNames,
       angel: demon.angel,
       details: goetiaDetails(demon)
     },
@@ -743,6 +745,7 @@ function sigilGoetiaShowDetail(d) {
 
   const info = goetiaDetails(d);
   out += `━━━ СМИСЪЛ (съвременен прочит) ━━━\n${d.meaning || ""}\n\n`;
+  out += `━━━ ОТ ТРАДИЦИЯТА ━━━\n${d.lore || ""}\nДруги имена: ${d.otherNames || "—"}\n\n`;
   out += `━━━ СЪОТВЕТСТВИЯ ━━━\n`;
   out += `Планета: ${info.planet} • Метал: ${info.metal}\nДекан: ${info.decan}\nПротивостоящ ангел: ${d.angel || "—"}\n\n`;
 
@@ -956,6 +959,7 @@ async function sigilRenderGoetiaCard(d) {
     { title: "СЪОТВЕТСТВИЯ", lines: [`${info.planet} • ${info.metal} • ${info.decan}`, `Противостоящ ангел: ${d.angel || "—"}`] },
     { title: "СМИСЪЛ", lines: [d.meaning] },
     { title: "СИЛИ ПО ГРИМОАРА", lines: [d.powers] },
+    { title: "ОТ ТРАДИЦИЯТА", lines: [d.lore, d.otherNames ? `Други имена: ${d.otherNames}` : ""] },
     { title: "ФОРМА", lines: [d.appearance] }
   ], 1065, 33, G.border, G.textDark);
 
