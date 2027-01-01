@@ -4,7 +4,7 @@
   "use strict";
   const ua = navigator.userAgent || "";
   if (!/\bEdg(?:A|iOS)?\//.test(ua)) return;       // Edge за компютър, Android и iOS
-  const WAIT_MS = 8000;
+  const WAIT_MS = 2000;
 
   let box = null, timer = null;
   function ensureBox() {
