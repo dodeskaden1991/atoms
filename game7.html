@@ -314,8 +314,7 @@
         <!-- Контроли -->
         <div class="controls">
             <!-- Бутон Начало – води към основната страница -->
-            <button id="homeBtn" onclick="goHome()"><a style="text-decoration: none; color: white;">🏠 НАЧАЛО</a></button>
-            <a href="/" class="button" id="homeBtn">🏠 НАЧАЛО</a>
+            <a href="/atoms/" class="button" id="homeBtn">🏠 НАЧАЛО</a>
             <!-- Забележка: ако играта е в подпапка, промени href на "index.html" или "../" -->
 
             <button id="startBtn" class="button">СТАРТ</button>
@@ -1006,12 +1005,6 @@ document.getElementById('resetBtn').disabled = true;
 loadLeaderboard();
 
 console.log('🐍 Snake играта е заредена! Натисни СТАРТ.');
-window.goHome = window.goHome;
-window.goHome = function() {
-      if (currentRoomId) leaveRoomLocally();
-      else initLobby();
-    };
-
 </script>
 <script src="js/pwa.js"></script>
 </body>
