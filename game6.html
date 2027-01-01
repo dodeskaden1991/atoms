@@ -198,7 +198,7 @@
         </select>
     </label>
     <label>Мин. ниво <input type="number" id="minLevel" value="-25" step="1"></label>
-    <button id="homeBtn"><a href="/" style="text-decoration: none; color: white;">🏠 НАЧАЛО</a></button>
+    <button id="homeBtn" onclick="goHome()"><a style="text-decoration: none; color: white;">🏠 НАЧАЛО</a></button>
     <button id="clearBtn">🗑️ Изчисти</button>
     <span class="spacer"></span>
     <span style="font-size:11px;color:#667;">⬅️ Избери → добави</span>
@@ -961,6 +961,12 @@
 
     initTree();
     initUI();
+    window.goHome = window.goHome;
+    window.goHome = function() {
+      if (currentRoomId) leaveRoomLocally();
+      else initLobby();
+    };
+
 </script>
 <script src="js/pwa.js"></script>
 </body>
