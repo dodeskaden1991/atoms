@@ -39,6 +39,20 @@ const ORACLE_CONFIG = {
       { label: '🖼️ Създай стори от мой текст', askQuestion: true, questionLabel: 'Текст за сторито', isTextarea: true, exec: q => generateStoryMessage(`/generate ${q}`) }
     ]
   },
+  myday: {
+    icon: '🌞', name: 'Моят ден',
+    commands: [
+      { label: '🌞 Покажи моя ден', exec: () => {
+        const me = oracleLoadProfile().me || {};
+        if (me.name || me.date) {
+          const parsed = numParseNameAndDate(`${me.name || ''} ${me.date || ''}`);
+          if (!parsed.ok) return '⚠️ ' + parsed.error;
+        }
+        oracleSyncProfiles();
+        return mydayMessage('/myday share');
+      }}
+    ]
+  },
   tarot: {
     icon: '🎴', name: 'Таро',
     commands: [

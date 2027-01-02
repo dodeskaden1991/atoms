@@ -45,6 +45,7 @@
   <script src="js/goetia_data.js"></script>
   <script src="js/sigils.js"></script>
   <script src="js/psychology.js"></script>
+  <script src="js/myday.js"></script>
 
   <script>
     const firebaseConfig = {
@@ -103,7 +104,8 @@
         chakra_profile: () => chakraRenderProfileCard(r),
         numerology_full: () => numRenderFullCard(Object.assign({ type: "full" }, r)),
         numerology_today: () => numRenderTodayCard({ type: "today", me: { name: r.meName }, py: r.py, pm: r.pm, pd: r.pd }),
-        psyche: () => psycheRenderCard(r)
+        psyche: () => psycheRenderCard(r),
+        myday: () => mydayRenderCard(r)
       };
       ["love", "biz", "friend"].forEach(kind => {
         table["numerology_" + kind] = () => numRenderCompatCard({
